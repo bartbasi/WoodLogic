@@ -24,9 +24,15 @@ Presets in `export_presets.cfg`:
 
 Never publish the debug or timing build: they can be debugged, and their saves read with `adb run-as`.
 
-## 1. Make the release key (once, only when Bart says go)
+## 1. The release key
 
-The release key is not made yet. Bart decided on 22 October 2026 to wait. When he says go:
+The release key was made on 6 November 2026, when Bart approved the Play upload. It lives in
+`%USERPROFILE%\.woodlogic-keys\` (`woodlogic-release.keystore` and `woodlogic-release-password.txt`).
+Certificate: `CN=Bart Basi, O=Play, Inc.`, SHA-256
+`05:A8:82:10:B8:E9:57:DC:AD:51:C3:37:A3:C9:6D:6A:44:05:DC:A0:E2:FE:FB:6A:1C:84:3B:70:7F:C7:31:7D`.
+
+These are the steps that made it. Run them again only if the key is lost and Google has reset the
+upload key:
 
 1. Make a folder outside the repo: `C:\Users\<user>\.woodlogic-keys\`.
 2. Make the key. In Git Bash, with JDK 17 on the PATH. The command has no password in it: keytool
