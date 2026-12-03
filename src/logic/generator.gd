@@ -22,12 +22,14 @@ extends RefCounted
 ## novice result is the one the tier asks for (G4; "either" asks nothing), every test player the
 ## tier names wins a share of its games inside the tier's band (G11, Solver.share), the solver's
 ## search completes with its fewest tray uses inside the tier's range (G3, see spec_for), and
-## G10 holds. The checks run cheapest per attempt turned down first: the test players in
-## PLAYER_ORDER (each stops once its band is out of reach), then the search and G10. Relaxed
-## levels skip G11 (they are played with Relaxed's tray, and the bands are set for the tier's),
-## so a board that can carry no wave (nothing covered) is fine there, and Relaxed easy deals the
-## small flat boards the numbered tiers leave out (see relaxed_suits). If no attempt is kept,
-## step 4.
+## G10 holds. Where the tuning has them: a share near an edge of its band is judged again on more
+## games (G11b, the second look, see Solver.share), and the least peak is at most the tier's
+## peak_max (G10c, see peak_ceiling_holds). The checks run cheapest per attempt turned down
+## first: the test players in PLAYER_ORDER (each stops once its band is out of reach, second
+## look included), then the search, G10, G9b and last G10c. Relaxed levels skip G11 and G10c
+## (they are played with Relaxed's tray, and the bands are set for the tier's), so a board that
+## can carry no wave (nothing covered) is fine there, and Relaxed easy deals the small flat
+## boards the numbered tiers leave out (see relaxed_suits). If no attempt is kept, step 4.
 ##
 ## The hints table (LevelHints, LevelCatalog.hint_for) holds, for numbered levels and dailies,
 ## the first attempt kept as found offline with a far larger budget (first_kept). With a hint i,
@@ -574,6 +576,36 @@ static func _peak_check(level: LevelData, r: SolveResult, peak: int, max_states:
 	return Vector2i(0 if small.solved else (1 if small.complete else -1), small.states)
 
 
+## G10c, the ceiling: whether a solved level has a solution whose most crowded tray holds at most
+## `ceiling` screws (so its least peak is at most that). Free when r's own solution does (its
+## peak_tray); else a search with a tray of `ceiling` slots, which has a solution exactly when one
+## of the full tray's solutions never holds more. 1 holds, 0 does not, -1 the search stopped at
+## max_states. A ceiling of 0 or less is none.
+static func peak_ceiling_holds(level: LevelData, r: SolveResult, ceiling: int, max_states: int) -> int:
+	return _ceiling_check(level, r, ceiling, max_states).x
+
+
+## peak_ceiling_holds, and the states it searched: Vector2i(answer, states).
+static func _ceiling_check(level: LevelData, r: SolveResult, ceiling: int, max_states: int, stop: GenerationStop = null) -> Vector2i:
+	if ceiling <= 0 or (r.solved and r.peak_tray <= ceiling):
+		return Vector2i(1, 0)
+	var small := Solver.search_only(with_tray(level, ceiling), max_states, true, -1, stop)
+	return Vector2i(1 if small.solved else (0 if small.complete else -1), small.states)
+
+
+## The check of a saved numbered level of a tier (the app's, when it reads a level it made before
+## from the save): it solves with the generator's own search (the tier's state budget and
+## acceptance_cap), its tray par is not below the fewest tray uses found, and it keeps the
+## tier's ceiling on the least peak (G10c). `stop` ends it early (quitting); a stopped check
+## fails. Safe on a worker thread: it only reads.
+static func saved_level_holds(level: LevelData, tier: int, stop: GenerationStop = null) -> bool:
+	var budget: int = MAX_STATES[clampi(tier, 1, MAX_STATES.size()) - 1]
+	var result := Solver.search_only(level, budget, true, acceptance_cap(tier), stop)
+	if not result.solved or not result.complete or level.tray_par < result.fewest_tray_uses:
+		return false
+	return _ceiling_check(level, result, Tuning.tier(tier).peak_max, budget, stop).x == 1
+
+
 ## The least peak tray load over every solution of a solved level: the smallest tray, from
 ## `from` up to the solution's own peak, that still has a solution. -1 if a search stopped at
 ## max_states. For tools and tests (one search per tray size tried).
@@ -819,6 +851,7 @@ static func attempt(plan: Plan, i: int, out: GeneratedLevel, stop: GenerationSto
 	found.trap = r.trap
 	found.one_ahead = r.one_ahead
 	found.digger = r.digger
+	found.games = r.games
 	found.novice_taps = r.novice_taps
 	found.novice_won = r.novice_won
 	r = found
@@ -837,9 +870,19 @@ static func attempt(plan: Plan, i: int, out: GeneratedLevel, stop: GenerationSto
 	if LATE_TRAY_TIERS.has(plan.tier) and not late_tray(level, r):
 		out.early_tray += 1
 		return false
+	# G10c, the ceiling on the least peak, where the tier has one and the level is held to the
+	# ladder (not Relaxed). Last, as the dearest check: free when the solution found keeps under
+	# it, else one search with a tray of peak_max slots.
+	if plan.bands and spec.peak_max > 0:
+		var ceiling := _ceiling_check(level, r, spec.peak_max, budget, stop)
+		out.total_states += ceiling.y
+		if ceiling.x != 1:
+			out.high_peak += 1
+			return false
 	# The careless share is the trap measure: measured in full for the level kept.
 	if not (plan.bands and spec.careless.x >= 0):
 		r.trap = 1.0 - solver.share(Solver.CARELESS)
+		r.games[Solver.CARELESS] = solver.games_played
 	out.level = _finish(level, plan, r.fewest_tray_uses)
 	out.solve = r
 	out.variation = va.describe()
@@ -864,7 +907,9 @@ static func _wave_board(plan: Plan, spec: Tuning.TierSpec, v: int) -> Array:
 
 
 ## G11 for the test players the tier names, in the order given: each share into r (the careless
-## one as r.trap), false at the first outside its band (counted in out).
+## one as r.trap, and the games it is over into r.games), false at the first outside its band
+## (counted in out). With the tuning's second look (G11b), a share near an edge of its band is
+## judged on more games (see Solver.share).
 static func _bands_hold(solver: Solver, spec: Tuning.TierSpec, r: SolveResult, out: GeneratedLevel, players: Array[int]) -> bool:
 	if solver == null:
 		return false
@@ -872,10 +917,11 @@ static func _bands_hold(solver: Solver, spec: Tuning.TierSpec, r: SolveResult, o
 		var band := spec.band(player)
 		if band.x < 0:
 			continue
-		var share := solver.share(player, band)
+		var share := solver.share(player, band, Tuning.second_look_games[player], Tuning.second_look_margin)
 		if share < 0.0:
 			_count_band_miss(out, player, solver.band_miss)
 			return false
+		r.games[player] = solver.games_played
 		match player:
 			Solver.CARELESS:
 				r.trap = 1.0 - share

@@ -1103,8 +1103,7 @@ the designer's review, docs/UX.md 3.2.2a the habit lines.
   bash tools/test.sh tests/logic/
   $G --headless --path . -s $L -- --from=9 --to=300 --daily=2026-12-01 --days=30 --relaxed=30 --no-png --repeat --out=build/levels-final
   ```
-  The shipped table took 17,588 CPU seconds. Its worst level needed 2,832 attempts (catface on
-  tier 8); no level needed more than 3,000.
+  The first table took 17,588 CPU seconds; the shipped one is in 14.5.
 
 ### 14.4 Habit lines (ux-designer, ui-dev, gameplay-dev)
 
@@ -1118,3 +1117,52 @@ the designer's review, docs/UX.md 3.2.2a the habit lines.
 - App flow: at the start of a numbered level (never a replay, Retry, the tutorial, the Daily
   or Relaxed) the highest unseen line at or below the level's tier shows, once, after any
   helper sheet. The shrink line wins on the same start and the habit line waits.
+
+### 14.5 The second look and the ceiling on the least peak
+
+QA's measure of the first version 8 table (docs/reviews/qa-7.md) found that a few kept levels
+sat far outside a band, because a share was judged on 16 or 32 games, and that some levels
+from 21 on forgave no wrong move. Two rules fix that (docs/reviews/fun-4.md, Session 6). The
+table, the pools and the golden file were rebuilt with them, still as version 8, which had
+not shipped.
+
+- **Data.**
+  - Top level `"second_look": {"margin": M, "careless": C, "one_ahead": O, "digger": D}`, all
+    four keys required, M from 1 to 50, each count from 0 to 1000. A test player's share that
+    is inside its band but within M whole points of an edge plays that player's count of
+    extra games from the same seeded stream, and the band judges the total (G11b). An edge at
+    0 or at 100 is not an edge. A count of 0 leaves that player out. Absent: no second look.
+    A band narrower than the margin always takes the second look.
+  - Tier key `"peak_max"`: a whole number from 1 to 7, at most the tier's `tray` and at least
+    its `peak`, only on a tier with `"waves"`. A level is kept only if one of its solutions
+    never holds more than this many screws in the tray (G10c, a ceiling on the least peak).
+    Absent: no ceiling.
+  - Both are part of `Tuning.data_hash`, so of the table's fingerprint.
+  - `TierSpec.peak_max` (-1 when absent, kept by `copy()`), `Tuning.second_look_margin` (0
+    when absent), `Tuning.second_look_games: PackedInt32Array` by player,
+    `Tuning.MAX_SECOND_LOOK_MARGIN` 50, `MAX_SECOND_LOOK_GAMES` 1000, `SECOND_LOOK_KEYS`.
+- **Solver.** `share(player, band := none, extra := 0, margin := 0)`; `games_played`, the games
+  the answer is over (or the games played before an early stop); `near_edge(won, games, band,
+  margin)`. With the shipped data the careless player is judged on 32 games, or 160 after a
+  second look, and the one ahead player on 16, or 80. The early stop works on the total.
+- **SolveResult and GeneratedLevel.** `SolveResult.games: PackedInt32Array`, per player the
+  games its share is over (0 when not measured; not written to the pool files, so 0 on a
+  stored level). `GeneratedLevel.high_peak` and the reason "peak over ceiling" in `REASONS`.
+- **Generator.** The acceptance order on a tier with waves is now: G1 and G2; G5; G11 with the
+  second look; the complete search and G3; G10; G9b where the tier asks for it; G10c last. G10c
+  costs nothing when the solution found never holds more than `peak_max`; otherwise it is one
+  search with a tray of `peak_max` slots inside the tier's state budget, and a search that
+  stops counts as a miss. Relaxed levels skip G11, the second look and G10c.
+  - `peak_ceiling_holds(level, r, ceiling, max_states) -> int`: 1 holds, 0 does not, -1 the
+    search stopped. A ceiling of 0 or less means none.
+  - `saved_level_holds(level, tier, stop := null) -> bool`: the check of a saved numbered
+    level: the complete search with the tier's `MAX_STATES` and `acceptance_cap(tier)`, the
+    tray par not below the fewest tray uses, and the tier's ceiling.
+    `AppFlow.saved_level_solves` returns it.
+- **tools/levels.** Peak cells read "floor / ceiling / solution / least", with "over" when the
+  least peak is above the ceiling. The range table gains "Ceiling" and "Over the ceiling", the
+  waves table "Peak floor / ceiling", the player and range tables "Second looks", and the per
+  level table "Games" per player ("?" on a stored level).
+- **The rebuild.** 18,996 seconds of search over 150 parts (52 minutes, 5 to 8 processes).
+  No level without a kept attempt. The worst needed 4,501 of the 5,000 attempts (a Daily on
+  owl, tier 5). A search process takes about 130 MB.

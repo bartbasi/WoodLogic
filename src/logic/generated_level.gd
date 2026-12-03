@@ -61,17 +61,19 @@ var short_survival: int = 0
 var early_tray: int = 0
 var low_peak: int = 0
 var peak_unknown: int = 0
+## G10c: no solution keeps the tray within the tier's peak_max (or that search stopped).
+var high_peak: int = 0
 var band_high := PackedInt32Array([0, 0, 0])
 var band_low := PackedInt32Array([0, 0, 0])
 
 
 ## The names of the reasons reason_counts counts, in its order.
-const REASONS: Array[String] = ["boards", "colorings", "stuck", "budget", "cap", "easy", "novice", "survival", "peak", "peak not proven", "early tray", "careless high", "careless low", "one ahead high", "one ahead low", "digger high", "digger low"]
+const REASONS: Array[String] = ["boards", "colorings", "stuck", "budget", "cap", "easy", "novice", "survival", "peak", "peak not proven", "peak over ceiling", "early tray", "careless high", "careless low", "one ahead high", "one ahead low", "digger high", "digger low"]
 
 
 ## How many tries each reason turned down, in the order of REASONS.
 func reason_counts() -> PackedInt32Array:
-	return PackedInt32Array([rejected_boards, rejected_colorings, stuck, over_budget, over_cap, too_easy, novice_wrong, short_survival, low_peak, peak_unknown, early_tray, band_high[0], band_low[0], band_high[1], band_low[1], band_high[2], band_low[2]])
+	return PackedInt32Array([rejected_boards, rejected_colorings, stuck, over_budget, over_cap, too_easy, novice_wrong, short_survival, low_peak, peak_unknown, high_peak, early_tray, band_high[0], band_low[0], band_high[1], band_low[1], band_high[2], band_low[2]])
 
 
 ## The reasons that turned down at least one try, with their counts ("none" if there are none).

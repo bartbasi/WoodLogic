@@ -141,6 +141,9 @@ var _color_mask := PackedInt64Array()
 ## Set by share when it stops early: 1 the player won too often for the band, -1 too rarely,
 ## 0 the share is the full measure.
 var band_miss: int = 0
+## Set by share: the games its answer is over (the first look's, or with a second look the
+## total), or the games played before it stopped early.
+var games_played: int = 0
 
 
 ## Solves a level: the fewest tray uses, a solution and where its last tray use falls, the
@@ -206,6 +209,7 @@ static func measure_players(level: LevelData, result: SolveResult) -> void:
 		result.trap = 1.0 - solver.share(CARELESS)
 		result.one_ahead = solver.share(ONE_AHEAD)
 		result.digger = solver.share(DIGGER)
+		result.games = PackedInt32Array(PLAYER_GAMES)
 	@warning_ignore("integer_division")
 	result.ms += (Time.get_ticks_usec() - started) / 1000
 
@@ -233,7 +237,13 @@ func search(max_states: int, max_tray_uses: int = -1, stop: GenerationStop = nul
 ## as soon as the share can no longer land inside it, and -1.0 comes back, with band_miss saying
 ## which way. A share inside the band is always the full measure, and the games played are the
 ## same either way, so the answer depends on the level alone.
-func share(player: int, band: Vector2i = Vector2i(-1, -1)) -> float:
+##
+## The second look (G11b): with extra games and a margin in whole points, a share inside the band
+## but within margin points of one of its edges (an edge at 0 or 100 is none: nothing lies beyond
+## it) plays extra more games from the same seeded stream, and the band judges the total, which
+## again stops once it can no longer land inside. A level that only looked inside by luck over
+## the first few games is turned down there.
+func share(player: int, band: Vector2i = Vector2i(-1, -1), extra: int = 0, margin: int = 0) -> float:
 	band_miss = 0
 	var games: int = PLAYER_GAMES[player]
 	var rng := RandomNumberGenerator.new()
@@ -242,16 +252,40 @@ func share(player: int, band: Vector2i = Vector2i(-1, -1)) -> float:
 	for i: int in games:
 		if _game(player, rng):
 			won += 1
-		if band.x >= 0:
-			# In percent the share is 100 * won / games, inside when low * games <= 100 * won <=
-			# high * games: whole numbers, so no rounding decides it.
-			if 100 * won > band.y * games:
-				band_miss = 1
+		# In percent the share is 100 * won / games, inside when low * games <= 100 * won <=
+		# high * games: whole numbers, so no rounding decides it.
+		if band.x >= 0 and _out_of_reach(won, games, i, band):
+			games_played = i + 1
+			return -1.0
+	if band.x >= 0 and extra > 0 and margin > 0 and near_edge(won, games, band, margin):
+		var first := games
+		games += extra
+		for i: int in range(first, games):
+			if _game(player, rng):
+				won += 1
+			if _out_of_reach(won, games, i, band):
+				games_played = i + 1
 				return -1.0
-			if 100 * (won + games - 1 - i) < band.x * games:
-				band_miss = -1
-				return -1.0
+	games_played = games
 	return float(won) / games
+
+
+## Whether won of games, inside band, is within margin whole points of an edge of it that is not
+## 0 or 100 (the second look's test, see share).
+static func near_edge(won: int, games: int, band: Vector2i, margin: int) -> bool:
+	return (band.x > 0 and 100 * won <= (band.x + margin) * games) or (band.y < 100 and 100 * won >= (band.y - margin) * games)
+
+
+## After game i (from 0) of games, with won so far: whether the share can no longer land inside
+## band, setting band_miss to the side it missed on.
+func _out_of_reach(won: int, games: int, i: int, band: Vector2i) -> bool:
+	if 100 * won > band.y * games:
+		band_miss = 1
+		return true
+	if 100 * (won + games - 1 - i) < band.x * games:
+		band_miss = -1
+		return true
+	return false
 
 
 ## One game of a test player from the start; true if it wins.

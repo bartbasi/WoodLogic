@@ -498,20 +498,24 @@ Arithmetic, first row: 1 + 0.8 + 0.7 = 2.5 stars per level, 25 per ten; 25 / 4 =
 
 **From Phase 8 (generator version 8, waiting for Bart; section 6.9).** Every tier takes 1 to 5
 layers, the novice policy is "either" (not checked), and covered at start is 0 to 100 percent
-(reported only). Each tier's bands for the test players are in 6.9.2, its waves in 6.9.3.
+(reported only). Each tier's bands for the test players are in 6.9.2, its waves in 6.9.3. The
+table is the one decided in fun-4 session 6 (3 December 2026) and built in the rebuild after it:
+the peak ceiling on tiers 5 and 6 (G10c, 6.9.5), and house off tier 2, crane off tier 5 and
+ziggurat off tier 9.
+Before it, tiers 5 and 6 had no ceiling and tiers 2, 5 and 9 dealt 9 boards each.
 
-| Tier | Group | Screws | Colors | Fewest tray uses (solver) | Tray | Least peak | Skip | Boards dealt |
-|-|-|-|-|-|-|-|-|-|
-| 1 | Easy | 15 to 18 | 3 to 4 | 0 to 2 | 5 | 0 | lighthouse, rocket, sailboat, snowman | 8 |
-| 2 | Easy | 15 to 18 | 4 | 0 to 3 | 5 | 0 | pagoda, rocket, snowman | 9 |
-| 3 | Easy | 15 to 21 | 4 to 5 | 1 to 3 | 4 | 1 | lighthouse, rocket, snowman | 11 |
-| 4 | Medium | 18 to 21 | 4 to 5 | 1 to 4 | 4 | 1 | lighthouse, rocket | 8 |
-| 5 | Medium | 18 to 24 | 5 | 1 to 4 | 3 | 1 | barn, butterfly, lighthouse, rocket, train | 9 |
-| 6 | Medium | 21 to 27 | 5 to 6 | 2 to 5 | 3 | 2 | barn, rings, train | 8 |
-| 7 | Hard | 24 to 30 | 6 to 7 | 2 to 6 | 3 | 2 | butterfly, crane, dominoes | 8 |
-| 8 | Hard | 27 to 33 | 6 to 7 | 2 to 6 | 3 | 2 | dominoes, falling-blocks, jellyfish, skyline, ziggurat | 10 |
-| 9 | Expert | 27 to 36 | 7 to 8 | 3 to 7 | 3 | 3 | bookshelf, catface, dominoes, falling-blocks, ferris-wheel, skyline | 9 |
-| 10 | Expert | 30 to 36 | 7 to 8 | 3 to 7 | 3 | 3 | catface, dominoes | 9 |
+| Tier | Group | Screws | Colors | Fewest tray uses (solver) | Tray | Least peak | Peak ceiling | Skip | Boards dealt |
+|-|-|-|-|-|-|-|-|-|-|
+| 1 | Easy | 15 to 18 | 3 to 4 | 0 to 2 | 5 | 0 | | lighthouse, rocket, sailboat, snowman | 8 |
+| 2 | Easy | 15 to 18 | 4 | 0 to 3 | 5 | 0 | | house, pagoda, rocket, snowman | 8 |
+| 3 | Easy | 15 to 21 | 4 to 5 | 1 to 3 | 4 | 1 | | lighthouse, rocket, snowman | 11 |
+| 4 | Medium | 18 to 21 | 4 to 5 | 1 to 4 | 4 | 1 | | lighthouse, rocket | 8 |
+| 5 | Medium | 18 to 24 | 5 | 1 to 4 | 3 | 1 | 2 | barn, butterfly, crane, lighthouse, rocket, train | 8 |
+| 6 | Medium | 21 to 27 | 5 to 6 | 2 to 5 | 3 | 2 | 2 | barn, rings, train | 8 |
+| 7 | Hard | 24 to 30 | 6 to 7 | 2 to 6 | 3 | 2 | | butterfly, crane, dominoes | 8 |
+| 8 | Hard | 27 to 33 | 6 to 7 | 2 to 6 | 3 | 2 | | dominoes, falling-blocks, jellyfish, skyline, ziggurat | 10 |
+| 9 | Expert | 27 to 36 | 7 to 8 | 3 to 7 | 3 | 3 | | bookshelf, catface, dominoes, falling-blocks, ferris-wheel, skyline, ziggurat | 8 |
+| 10 | Expert | 30 to 36 | 7 to 8 | 3 to 7 | 3 | 3 | | catface, dominoes | 9 |
 
 **Until Phase 8** (generator version 7):
 
@@ -974,6 +978,15 @@ A player's **win share** is the share of its games it wins: 32 games for the car
 each for one ahead and the digger, from a fixed seed, so every phone gets the same share. A
 player stops early once its band is out of reach.
 
+**The second look, G11b** (fun-4 session 6, built; `"second_look": {"margin": 10,
+"careless": 128, "one_ahead": 64, "digger": 0}`). A careless or one ahead share that lands inside
+its band but within 10 points of an edge (0 and 100 are not edges) plays 128 more careless or 64
+more one ahead games, and is judged on the total (160 or 80 games). A band narrower than the
+margin always takes it, so the levels of tiers 5 to 10 play 160 careless games. The digger
+takes no second look (count 0). Relaxed takes none. Why: a level is kept from many attempts, so
+a lucky 16 game sample got kept (6.9.11). In the rebuild, of 322 sampled numbered levels and
+Dailies, 316 took the careless look and 227 the one ahead look.
+
 #### 6.9.2 G11 and the rungs
 
 **G11.** An attempt is kept for a tier only if each test player's win share is inside the
@@ -1066,7 +1079,14 @@ floor: a wave of depth 2 sends two screws to the tray at once, and the decoy rul
 ways in, so a tier 5 level with a depth 2 wave (three of tier 5's four plans) usually needs 2
 slots there and forgives at most 1; a screw still parked when the next wave comes makes it 3.
 The measured column is QA's (docs/reviews/qa-7.md F3, acceptance.gd on levels 9 to 40: mean,
-then the least of the range); later ranges are not measured yet.
+then the least of the range) on the build before the peak ceiling; later ranges are not
+measured yet. The ceiling (G10c, 6.9.5, built) sets a floor too: every level of tiers 5 and 6
+forgives at least 1. In the engine's profile for it (build/engine/p5/) the kept tier 5 levels went
+from 0 on 2 levels, 1 on 21 and 2 on 1, to 1 on 23 and 2 on 1; tier 6 from 0 on 3 and 1 on 10, to
+1 on all 13. As built (build/engine/levels-p5-final/report.md, a sample): tier 5 forgives 1 on 11
+levels and 2 on 1, tier 6 1 on all 19, the Daily 1 on 27 and 2 on 3; none 0. So every level from
+21 to 34, and every level to 49 but the tier 7 levels 35, 40 and 45, forgives 1 or 2, nearly
+always 1.
 
 | Levels | Tiers | Tray | Wrong moves, at most | Measured: mean, least | What the player feels |
 |-|-|-|-|-|-|
@@ -1084,10 +1104,11 @@ Against Bart's schedule of 22 October (2 wrong moves from 21, 1 from 50, 0 from 
 limits are a sawtooth around his line: tiers 6 and 7 forgive at most 1 inside 21 to 49, tier 9
 forgives 0 inside 75 to 99, and from 100 three levels in five forgive at most 1. fun-4 point 9
 gives the reasons and a middle way (8, 8, 9, 9, 10 from 100). As measured, levels 21 to 40 sit
-below his line: about 1 wrong move where he asked for 2, and some levels forgive none. The
-levels stay fair (by the generator's 16 games, the digger wins all of them on 9 of the levels
-from 21 to 30 and 11 of 16 on level 30, about 97 percent), but the count is not his. fun-4
-session 5 gives my view and a ceiling for a later rebuild. Bart decides.
+below his line: about 1 wrong move where he asked for 2, and before the ceiling some levels
+forgave none. The levels stay fair (by the generator's 16 games, the digger wins all of them on
+9 of the levels from 21 to 30 and 11 of 16 on level 30, about 97 percent), but the count is not
+his: with the ceiling it is 1 on nearly every level from 21 to 49, not 2. Forgiving 2 on tier 5
+would need depth 1 waves only, which is the rung below (fun-4 session 5). Bart decides.
 
 #### 6.9.5 The other rules
 
@@ -1098,10 +1119,17 @@ session 5 gives my view and a ceiling for a later rebuild. Bart decides.
   reported.
 - **G8** (the cover rule) stays: tiers 3 to 5 need 3 covered screws, 6 to 8 need 5, 9 and 10
   need 7.
-- **G10** stays: on tiers 6 to 10 no solution may exist with a tray of least peak minus one.
-- **Tight endings (G11b), open.** Proposed in fun-4 point 2: from the start of the last wave the
+- **G10** stays: on tiers 6 to 10 no solution may exist with a tray of least peak minus one (in
+  the code, G10a replays the solution's tray loads and G10b is that search).
+- **G10c, the peak ceiling** (fun-4 session 6, built; a tier's `"peak_max"`). The level must have
+  a solution whose most crowded tray holds at most `peak_max` screws. Tiers 5 and 6 have 2, so on
+  a 3 slot tray every level of tiers 5 and 6 forgives at least one wrong move (6.9.4). No other
+  tier has one, and Relaxed is exempt.
+- **G11b** is the second look (6.9.1, built).
+- **Tight endings (G11c), open.** Proposed in fun-4 point 2 (named G11b there, before the second
+  look took that name): from the start of the last wave the
   careless player wins at most 50 percent (tiers 5 and 6) or one ahead at most 50 percent (7 to
-  10). Not built in version 8: every kept level keeps its walk and the tap where its last wave
+  10). Not built: every kept level keeps its walk and the tap where its last wave
   fired, so the check can be added later (docs/LATER.md). Until then a level can be decided in
   its opening, and often is: a plan of two or three waves squeezes again late only where its later
   waves are built and fire after half the screws, which QA measured on 0 to 63 percent of levels
@@ -1111,9 +1139,10 @@ session 5 gives my view and a ceiling for a later rebuild. Bart decides.
 
 - **Daily:** an ordinary level of tier 5, with tray slack +1 and Medium par time; everything else
   as 6.6. Tier 5 rather than 6 because the Daily opens after level 8: a player fresh from the
-  tutorial can win a tier 5 Daily with a retry, and after the skip lists tier 5 deals 9 boards
-  against tier 6's 8 (6.1). The Daily walks a seeded order of its 9 boards, one a day, so a board
-  comes back every 9 days.
+  tutorial can win a tier 5 Daily with a retry. After the skip lists of fun-4 session 6, tier 5
+  deals 8 boards (balloon, bricks, bridge, owl, pagoda, rings, tree, weave; 6.1). The Daily walks
+  a seeded order of them, one a day, so a board comes back every 8 days (9 before crane came
+  off).
 - **Relaxed:** colored with waves, but the bands are not checked: it is played on 5 slots, can't
   be lost, and the waves only give it a few moments of thought.
 - **Boards with little or nothing covered.** A wave needs covered screws. Seven boards fit no
@@ -1125,6 +1154,11 @@ session 5 gives my view and a ceiling for a later rebuild. Bart decides.
   can only be level 11. Relaxed easy draws every board from 9 screws up with no skip list, so all
   the small boards live there; Relaxed hard honors the skip lists, so dominoes is out of the game
   until it is deepened (docs/LATER.md).
+- **Crane** (3 of 24 screws covered, 13 percent, the lowest share among tier 5's boards) suits
+  only tier 5, and
+  after the second look it kept 0 of 300 attempts there, so fun-4 session 6 takes it off tier 5.
+  Relaxed medium honors the skip lists too and Relaxed easy stops at 21 screws, so crane is out
+  of the game, like dominoes, until it gets more covering (docs/LATER.md).
 
 #### 6.9.7 Stars, par and helpers
 
@@ -1163,7 +1197,9 @@ In data/tuning.json each tier gains `careless`, `one_ahead` and `digger` (bands 
 percent of attempts with far colors), and on tiers 1 to 5 `first_wave` (the screws taken before
 the first wave may fire, 1 to 30; without it, the rule of 6.9.3 for tiers 6 to 10). `novice` is
 `"either"`, `layers` [1, 5] and `covered_pct` [0, 100] on every tier. `sawtooth` uses `ranges`
-(6.3). No blueprint changes. The QA items are in section 12 (22d to 22j).
+(6.3). No blueprint changes. The QA items are in section 12 (22d to 22j). From the rebuild of
+fun-4 session 6: the top level `second_look` (6.9.1) and `"peak_max": 2` on tiers 5 and 6
+(6.9.5), with the skip lists of 6.1.
 
 #### 6.9.10 The hints table
 
@@ -1224,6 +1260,39 @@ the first one kept.
   levels 18 and 46 are easier (careless 35 against 0 to 25, and 19.8 against 0 to 10 with random
   at 23). A fix waits for a planned rebuild (fun-4 session 5).
 - QA, the waves as built and the wrong moves forgiven: 6.9.3 ("As built") and 6.9.4.
+- The second look and the peak ceiling (level-engine-dev, build/engine/p5/, 300 attempts per
+  board and tier, the same seeds; fun-4 session 6). Kept attempts before, then with both rules
+  and the digger look at 0 (the decided values); tiers 1 to 4 have no ceiling and the digger look
+  does not reach them:
+
+  | Tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+  |-|-|-|-|-|-|-|-|-|-|-|
+  | Before | 125 | 66 | 194 | 93 | 84 | 134 | 49 | 67 | 52 | 89 |
+  | After | 119 | 44 | 146 | 50 | 57 | 74 | 44 | 65 | 48 | 88 |
+  | Change | -5% | -33% | -25% | -46% | -32% | -45% | -10% | -3% | -8% | -1% |
+
+  Split on tier 5: the second look alone keeps 58, the ceiling alone 83; on tier 6, 122 and 84
+  (bricks 47 to 15, castle 9 to 2). Boards at 0 of 300 after: house on tier 2, crane on tier 5,
+  ziggurat on tier 9, so they come off those tiers (the skip rule above). Every other board keeps
+  at least 1, which the offline search (up to 5000 attempts a level) turns into its levels: before
+  the rules, crane kept 1 of 300 on tier 5 and still had a sixth of tier 5's levels. With a digger
+  look of 48 games as well, tiers 7 to 10 would lose 11 to 27 percent instead of 1 to 10, skyline
+  (tier 7) would also reach 0, and steamboat (tier 8) and jellyfish (tier 10) would fall to 1 of
+  300, so the skip rule would take three more boards off the late tiers.
+- Fresh check of the two rules (level-engine-dev, 91 kept levels of tiers 5 to 10 including QA's
+  outliers and 12 Dailies, 200 games per player). Every share inside its band: 67 before, 68
+  after (72 with a digger look). Inside the bands widened by 10 points: 87 before, 90 after (91
+  of 91 with a digger look). Worst miss: 20 points before (level 70, digger 70 percent against 15
+  to 50), 12.5 after (level 30, digger 47.5 against 60 to 100; 8.5 with a digger look). QA's levels
+  70 and 110 go to 0 percent one ahead.
+- The rebuild (level-engine-dev, build/engine/levels-p5-final/report.md). Every numbered level
+  from 9 to 3000 (2992) and all 1826 hinted Dailies have a kept attempt. The hardest to find: a
+  Daily on owl (tier 5) needed 4501 of the 5000 attempts, and six owl Dailies and eight catface
+  levels on tier 8 needed over 2000. Owl on tier 5 is the board to watch in a later rebuild: if
+  it misses, its Dailies fall back to stored levels. Make time per level on the PC, median: tier
+  5 22 to 30 ms, 6 62 to 96, 7 87 to 119, 8 to 10 about 167 to 180 as before, Dailies 15 to 24
+  (a phone is 3 to 5 times slower, and the next level is made in the background). Relaxed easy
+  and hard are unchanged; most Relaxed medium levels changed because crane left its deal.
 
 ## 7. Unlocks
 
@@ -1435,6 +1504,7 @@ document wins if they ever differ:
 | `tiers` (screws, colors, layers, tray uses, novice policy, covered at start) | 6.1 |
 | each tier's `tray`, `peak` and `skip`, `relaxed_tray` | 6.8 (from Phase 8: 6.1) |
 | each tier's `careless`, `one_ahead`, `digger`, `waves`, `far` and `first_wave` (from Phase 8) | 6.9.2, 6.9.3, 6.9.9 |
+| each tier's `peak_max`, and `second_look` (fun-4 session 6) | 6.1, 6.9.1, 6.9.5 |
 | `sawtooth` (`steps` and `bases` until Phase 8, `ranges` from Phase 8) | 6.3 |
 | `tray_par_slack`, `par_time` | 3, 4 (S7, S8) |
 | `daily`, `relaxed` | 6.6 |
@@ -1506,7 +1576,8 @@ section 10.1):
 | Now | 7 | 6 | 12 | 7 | 8 | 9 | 8 | 10 | 8 | 8 |
 | After the Phase 5 skips (section 6.8: skyline off tier 7; bookshelf, catface, ferris-wheel and ship-wheel off tier 8) | 7 | 6 | 12 | 7 | 8 | 9 | 7 | 6 | 8 | 8 |
 | Phase 8 tiers (6.1), before the skips | 12 | 12 | 11 | 8 | 12 | 9 | 10 | 15 | 15 | 11 |
-| Phase 8, after the skips (the boards each tier deals) | 8 | 9 | 11 | 8 | 9 | 8 | 8 | 10 | 9 | 9 |
+| Phase 8, after the skips (the boards each tier dealt in version 8) | 8 | 9 | 11 | 8 | 9 | 8 | 8 | 10 | 9 | 9 |
+| After fun-4 session 6 (house off 2, crane off 5, ziggurat off 9; built) | 8 | 8 | 11 | 8 | 8 | 8 | 8 | 10 | 8 | 9 |
 
 The "Suits tiers" column above is `suits_tier` as authored, before the skips, with the Phase 8
 tiers of 6.1 (screws, layers 1 to 5, and the cover rule on the new `tray_uses`); "none" means the
@@ -1525,9 +1596,16 @@ suits, and the largest single board's share of a tier is tier 5 crane 16.7 perce
 butterfly 15.8, tier 7 ziggurat 16.6, tier 8 ferris-wheel 12.5, tier 9 castle 16.6 and tier 10
 falling-blocks 16.7 (from 100, a 60 level stretch has 12 levels of tiers 7, 9 and 10 for 8 or 9
 boards, so one or two each, and 24 of tier 8 for 10 boards, so two or three each). Levels 9 to
-60 use 24 different boards and 61 to 150 use 18. The Daily (tier 5 from Phase 8) walks a seeded
-order of its 9 boards, so a board comes back every 9 days. (Until Phase 8: from level 151 tiers
-6 to 10 shared 20 blueprints, and the Daily was tier 6 with 9 boards.)
+60 use 24 different boards and 61 to 150 use 18. Those are version 8's numbers. After the skips of
+fun-4 session 6, as built (build/engine/levels-p5-final/report.md, levels 9 to 3000): every tier
+from 5 up still deals every board on its list (8, 8, 8, 10, 8 and 9 boards on tiers 5 to 10), the
+largest share is 16 percent on tiers 5, 7, 9 and 10, 15 on tier 6 and 12 on tier 8, G7 holds, and
+levels 9 to 60 use 22 boards. Crane is gone, and house and ziggurat are on fewer tiers. The
+stored fallback pools were rebuilt too; tier 2's holds 7 levels (lighthouse made none in its
+tries).
+The Daily (tier 5 from Phase 8) walks a seeded order of its boards, so a board comes back every 8
+days (9 in version 8). (Until Phase 8: from level 151 tiers 6 to 10 shared 20 blueprints, and the
+Daily was tier 6 with 9 boards.)
 
 ### 10.1 Phase 3 changes: covering for the middle and hard tiers
 
@@ -1757,8 +1835,10 @@ Walk these on Windows (tests and bots) and on the phone. Each item names how to 
     tiers 1 to 10), Relaxed levels 5 and tutorial levels 5; on tiers with a least peak of 2 or
     more no level can be solved with one slot fewer than that peak. Each tier's `skip` list keeps
     those boards out of its deal. The report gives, per range of 6.9.4, the wrong moves forgiven
-    (tray minus the true least peak), least and mean: measured, not required, and never above
-    6.9.4's "at most" column.
+    (tray minus the true least peak), least and mean: never above 6.9.4's "at most" column. From
+    the rebuild of fun-4 session 6, G10c is required: every level of tiers 5 and 6 has a
+    solution whose tray never holds more than 2 screws, so it forgives at least 1 (no level from
+    21 to 34 at 0).
 22c. Gifts: a due gift (next level 50 or 100 or higher, not yet given) is paid once on the next
     numbered level clear, a replay clear included, as a plaque in the clear screen's notes (both
     due: one note with the sum); never in Relaxed, never twice, again after a progress reset.
@@ -1771,7 +1851,10 @@ Walk these on Windows (tests and bots) and on the phone. Each item names how to 
     points). QA 7 measured 97 percent inside the widened bands and 87 percent inside the bands as
     written; levels 70 and 110 are outside even the widened bands (one ahead 28.8 and 23.2
     percent against 0 to 10 and 0 to 5) and level 11 is inside only widened (67 against 75), see
-    6.9.11.
+    6.9.11. From the rebuild of fun-4 session 6 the careless and one ahead shares take the second
+    look (6.9.1); the engine's fresh check of 91 levels of tiers 5 to 10 then had 90 inside the
+    widened bands (87 before) and 70 and 110 at 0 percent one ahead. The 80 percent rule and the
+    10 points stay.
 22e. Phase 8, waves: every generated level of tiers 1 to 10 that did not fall back was colored
     by waves and proved by the solver; the report gives the planned and built wave depths and the
     leaks per level.
@@ -1779,7 +1862,8 @@ Walk these on Windows (tests and bots) and on the phone. Each item names how to 
     level in 9 to 400 that did not fall back is inside its tier's ranges in 6.1 (screws, colors,
     fewest tray uses, tray, G10). Every numbered level's and Daily's board suits its tier
     (`LevelCatalog.suits_tier`) and is not on that tier's skip list. No numbered level and no
-    Daily uses heart, kite, mug, mushroom, signpost, flower, target, rocket, snowman or dominoes.
+    Daily uses heart, kite, mug, mushroom, signpost, flower, target, rocket, snowman or dominoes,
+    nor (from the rebuild of fun-4 session 6) crane.
     Lighthouse and sailboat appear in numbered levels only on tier 2, which is level 11. Over
     numbered levels 9 to 3000, every tier from 5 up deals every board on its list and no board
     takes more than a quarter of a tier's levels (section 10, "The deal from Phase 8").
@@ -1787,7 +1871,7 @@ Walk these on Windows (tests and bots) and on the phone. Each item names how to 
     the random player's win share reported per level and per range of 6.9.4. Levels 9 to 11 are
     the on-ramp: there the promise is the careless band (tier 1: 45 to 90, tier 2: 15 to 50
     percent), and a fresh measure may sit up to 10 points outside it, because a kept level
-    leans toward the lucky side of its band's edge (on the final build QA measures level 11, an
+    leans toward the lucky side of its band's edge (on version 8 QA measures level 11, an
     owl on tier 2, at 39 to 40 percent careless over 400 to 1000 games against the generator's
     44, and 52 to 53 percent random; its outlier is now one ahead, 67 percent over 500 games
     against a band of 75 and up, 22d). From level 12, random tapping wins
@@ -1795,9 +1879,9 @@ Walk these on Windows (tests and bots) and on the phone. Each item names how to 
     under 10 percent on average over each range.
 22h. Phase 8, Daily and Relaxed: the Daily is an ordinary tier 5 level (6.9.6) and passes G11;
     Relaxed levels are colored by waves and are not checked against the bands; Relaxed easy can
-    deal every board from 9 screws up, including the ten that 22f keeps out of numbered levels
-    (dominoes excepted: it has more than Relaxed easy's screws, and Relaxed hard honors the skip
-    lists).
+    deal every board from 9 screws up, including the boards that 22f keeps out of numbered levels
+    (dominoes and crane excepted: they have more than Relaxed easy's screws, and Relaxed medium
+    and hard honor the skip lists).
 22i. Phase 8, the hints table (6.9.10): for every numbered level from 9 to 3000 and every hinted
     Daily, the level made from its hint is identical (board, colors, queue, par numbers) to the
     one a full search with no table finds; no numbered level from 9 to 3000 comes from the stored
@@ -1806,7 +1890,7 @@ Walk these on Windows (tests and bots) and on the phone. Each item names how to 
 22j. Phase 8, waves: tiers 1 to 5 have `first_wave` 1 and tiers 6 to 10 none (6.9.3). The report
     gives, per tier, the median tap where the last wave fired as a share of the level's screws,
     and the share of kept levels whose last wave fired after half the screws were taken (the
-    tight endings figure, until G11b is built).
+    tight endings figure, until G11c is built).
 23. Until Phase 8: the novice policy wins every tier 1 to 3 level and loses every tier 7 to 10
     level (G4). The greedy novice bot's win rates per tier are reported next to it. From Phase
     8, G4 is reported only on tiers with bands.
@@ -1866,5 +1950,7 @@ Walk these on Windows (tests and bots) and on the phone. Each item names how to 
 - **qa-tester.** Section 12, and bot reports per tier group so section 5's table can be
   checked. Phase 8: items 22d to 22h, using the four test players of 6.9.1.
 - **Phase 8 (6.9).** level-engine-dev: G11, the waves coloring, `first_wave`, the `ranges`
-  sawtooth and the hints table, generator version 8; G11b later. ux-designer: one short line per new habit (6.9.8, ideas in
+  sawtooth and the hints table, generator version 8; the second look (G11b) and the peak ceiling
+  (G10c) after fun-4 session 6; tight endings (G11c) later. ux-designer: one short line per new
+  habit (6.9.8, ideas in
   docs/reviews/fun-4.md point 7), and the queue dots if Bart approves them (fun-4 point 3).

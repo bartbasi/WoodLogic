@@ -172,10 +172,7 @@ func _saved_level_tier(level: LevelData, n: int) -> int:
 ## not be below the fewest tray uses found. `stop` ends the search early (quitting); a stopped
 ## search is not complete, so it fails. Safe on a worker thread: it only reads.
 static func saved_level_solves(level: LevelData, tier: int, stop: GenerationStop = null) -> bool:
-	var result := Solver.search_only(level, Generator.MAX_STATES[tier - 1], true, Generator.acceptance_cap(tier), stop)
-	if not result.solved or not result.complete:
-		return false
-	return level.tray_par >= result.fewest_tray_uses
+	return Generator.saved_level_holds(level, tier, stop)
 
 
 func _show_error() -> void:

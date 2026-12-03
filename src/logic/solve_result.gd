@@ -40,5 +40,9 @@ var trap: float = 0.0
 ## to 1, or -1.0 when not measured. The generator measures those the level's tier names.
 var one_ahead: float = -1.0
 var digger: float = -1.0
+## The games each test player's share above is over, by Solver.CARELESS, ONE_AHEAD and DIGGER (a
+## second look adds to the first look's; see Solver.share). 0 where the generator did not
+## measure it. For reports and tests.
+var games := PackedInt32Array([0, 0, 0])
 ## Wall-clock milliseconds, for reports only. Nothing may depend on it.
 var ms: int = 0

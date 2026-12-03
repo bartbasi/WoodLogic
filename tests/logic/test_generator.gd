@@ -261,6 +261,11 @@ func test_4_1_generated_levels_read_back_from_json_with_the_same_fingerprint_and
 		var a := g.solve if not g.fell_back else Solver.solve(level, budget * 4, cap)
 		var b := Solver.solve(back, budget * 4 if g.fell_back else budget, cap)
 		check(b.solved and b.complete, "%s: the file solves" % where)
+		# A careless share the generator judged on a second look (G11b) is over more games than
+		# Solver.solve plays: the file's is judged the same way.
+		if not g.fell_back and a.games[Solver.CARELESS] > Solver.PLAYER_GAMES[Solver.CARELESS]:
+			var band := Tuning.tier(level.tier).careless
+			b.trap = 1.0 - Solver.prepared(back).share(Solver.CARELESS, band, Tuning.second_look_games[Solver.CARELESS], Tuning.second_look_margin)
 		check_eq([b.fewest_tray_uses, b.solution, b.novice_won, b.novice_taps, b.last_tray_use, b.trap], [a.fewest_tray_uses, a.solution, a.novice_won, a.novice_taps, a.last_tray_use, a.trap], "%s: the same solve" % where)
 		if not g.fell_back:
 			check_eq(b.states, a.states, "%s: the same search, state for state" % where)
@@ -509,6 +514,8 @@ func test_fallback_files_hold_good_levels_for_every_tier() -> void:
 			check_eq(level.tray_size, Tuning.tier(t).tray, "%s: the tier's tray" % level.id)
 			check_eq(r.peak_tray, stored.solve.peak_tray, "%s: the stored solution's peak" % level.id)
 			check_eq(Generator.peak_holds(level, stored.solve, Tuning.tier(t).peak.x, 400000), 1, "%s: G10 for tier %d" % [level.id, t])
+			# G10c: the tier's ceiling on the least peak, where it has one.
+			check_eq(Generator.peak_ceiling_holds(level, stored.solve, spec.peak_max, 400000), 1, "%s: G10c for tier %d" % [level.id, t])
 			# GDD 6.4.1: the stored levels of tiers that require G9 hold it too.
 			check(Generator.g9_holds(t, level, stored.solve), "%s: G9 as tier %d requires it (novice taps %d of %d, last tray use %d)" % [level.id, t, stored.solve.novice_taps, level.screw_count(), stored.solve.last_tray_use])
 			# G11: a tier with bands keeps only stored levels inside them, as measured now.
@@ -534,7 +541,11 @@ func test_fallbacks_hand_out_the_stored_pick_relabeled() -> void:
 	var r := Solver.solve(a, 400000)
 	check_eq(r.fewest_tray_uses, LevelCatalog.fallback[7][0].solve.fewest_tray_uses, "relabeling keeps the fewest tray uses")
 	check_eq(r.novice_won, LevelCatalog.fallback[7][0].solve.novice_won, "and the novice result")
-	check_eq(r.trap, LevelCatalog.fallback[7][0].solve.trap, "and the trap measure")
+	# The stored trap is the careless share as the generator judged it, with the tuning's second
+	# look (G11b) where the share came near an edge of the tier's band: judge the relabeled level
+	# the same way.
+	var careless := Solver.prepared(a).share(Solver.CARELESS, Tuning.tier(8).careless, Tuning.second_look_games[Solver.CARELESS], Tuning.second_look_margin)
+	check_eq(1.0 - careless, LevelCatalog.fallback[7][0].solve.trap, "and the trap measure")
 
 
 func test_6_4_1_no_two_levels_within_5_hand_out_the_same_stored_level() -> void:
@@ -790,13 +801,16 @@ func _check_bands(level: LevelData, r: SolveResult, spec: Tuning.TierSpec, where
 		var band := spec.band(p)
 		if band.x < 0:
 			continue
-		var share := solver.share(p)
-		var games: int = Solver.PLAYER_GAMES[p]
+		# As the generator judges it: with the tuning's second look (G11b) near an edge.
+		var share := solver.share(p, band, Tuning.second_look_games[p], Tuning.second_look_margin)
+		var games := solver.games_played
 		var won := int(round(share * games))
-		check(band.x * games <= 100 * won and 100 * won <= band.y * games, "%s: G11 %s wins %d of %d, band %d to %d" % [where, Solver.PLAYER_NAMES[p], won, games, band.x, band.y])
+		check(share >= 0.0 and band.x * games <= 100 * won and 100 * won <= band.y * games, "%s: G11 %s wins %d of %d, band %d to %d" % [where, Solver.PLAYER_NAMES[p], won, games, band.x, band.y])
 		var stored: float = [1.0 - r.trap if r.trap >= 0.0 else -1.0, r.one_ahead, r.digger][p]
 		if stored >= 0.0:
-			check_eq(stored, share, "%s: the result's %s share" % [where, Solver.PLAYER_NAMES[p]])
+			# The careless share is kept as the trap (1 less it): the same sums here.
+			var expected := 1.0 - (1.0 - share) if p == Solver.CARELESS else share
+			check_eq(stored, expected, "%s: the result's %s share" % [where, Solver.PLAYER_NAMES[p]])
 
 
 func _replay(level: LevelData, solution: PackedInt32Array) -> int:

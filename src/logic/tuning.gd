@@ -22,6 +22,11 @@ const NOVICE_NAMES: Array[String] = ["win", "either", "lose"]
 const MAX_WAVES := 6
 ## The largest "first_wave" a tier may give.
 const MAX_FIRST_WAVE := 30
+## The second look's limits (the file's "second_look"): the margin in whole points, and the more
+## games per test player.
+const MAX_SECOND_LOOK_MARGIN := 50
+const MAX_SECOND_LOOK_GAMES := 1000
+const SECOND_LOOK_KEYS: Array[String] = ["margin", "careless", "one_ahead", "digger"]
 
 
 ## One row of GDD 6.1. Ranges are inclusive.
@@ -56,6 +61,10 @@ class TierSpec extends RefCounted:
 	## The screws taken before the first wave may fire (the file's "first_wave", from 1), or 0
 	## when the file has none: then the designer's rule (see Generator._wave_starts).
 	var first_wave: int = 0
+	## G10c (generator version 8): the most the least peak tray load may be (the file's
+	## "peak_max"): a level kept on this tier has a solution whose most crowded tray holds at most
+	## this many screws, so the tray less this many wrong moves are always forgiven. -1: no ceiling.
+	var peak_max: int = -1
 
 	## The band of a test player (Solver.CARELESS, ONE_AHEAD or DIGGER).
 	func band(player: int) -> Vector2i:
@@ -92,6 +101,7 @@ class TierSpec extends RefCounted:
 		t.waves = waves.duplicate()
 		t.far = far
 		t.first_wave = first_wave
+		t.peak_max = peak_max
 		return t
 
 
@@ -147,6 +157,12 @@ static var unlocks: Array[Dictionary] = []
 static var gifts: Array[Dictionary] = []
 static var modes_open_after_level: int = 8
 static var recent_blueprints_excluded: int = 5
+## G11b, the second look (the file's "second_look"; see Solver.share): when a test player's share
+## over its first games is inside its band but within second_look_margin points of an edge,
+## second_look_games[player] more games are played and the band judges the total. A margin of 0
+## (no "second_look" in the file): no second look.
+static var second_look_margin: int = 0
+static var second_look_games := PackedInt32Array([0, 0, 0])
 
 
 ## Loads data/tuning.json. Logs and returns false on bad data (and changes nothing).
@@ -171,7 +187,7 @@ static func load_text(text: String, errors: PackedStringArray) -> bool:
 	var d: Dictionary = json.data
 	var before := errors.size()
 	var keys: Array[String] = ["format", "tray_size", "open_boxes", "box_slots", "preview", "tutorial_levels", "tiers", "sawtooth", "tray_par_slack", "par_time", "daily", "relaxed", "helpers", "unlocks", "modes_open_after_level", "recent_blueprints_excluded"]
-	_exact_keys(d, keys, "tuning", errors, ["relaxed_tray", "gifts"])
+	_exact_keys(d, keys, "tuning", errors, ["relaxed_tray", "gifts", "second_look"])
 	if _int(d, "format", 1, 1, "tuning", errors) != 1:
 		return false
 	var new_tray := _int(d, "tray_size", 1, 7, "tuning", errors)
@@ -192,7 +208,7 @@ static func load_text(text: String, errors: PackedStringArray) -> bool:
 				errors.append("tier %d is not an object" % (i + 1))
 				continue
 			var where := "tier %d" % (i + 1)
-			_exact_keys(row, ["tier", "group", "screws", "colors", "layers", "tray_uses", "novice", "covered_pct"], where, errors, ["tray", "peak", "skip", "careless", "one_ahead", "digger", "waves", "far", "first_wave"])
+			_exact_keys(row, ["tier", "group", "screws", "colors", "layers", "tray_uses", "novice", "covered_pct"], where, errors, ["tray", "peak", "skip", "careless", "one_ahead", "digger", "waves", "far", "first_wave", "peak_max"])
 			var t := TierSpec.new()
 			t.tier = _int(row, "tier", i + 1, i + 1, where, errors)
 			t.group = _choice(row, "group", GROUPS, where, errors)
@@ -228,6 +244,12 @@ static func load_text(text: String, errors: PackedStringArray) -> bool:
 			t.far = _int(r, "far", 0, 100, where, errors) if r.has("far") else 0
 			t.first_wave = _int(r, "first_wave", 1, MAX_FIRST_WAVE, where, errors) if r.has("first_wave") else 0
 			t.waves = _wave_plans(r.get("waves", []), t.tray, where, errors)
+			if r.has("peak_max"):
+				t.peak_max = _int(r, "peak_max", 1, 7, where, errors)
+				if t.peak_max > t.tray or t.peak_max < t.peak.x:
+					errors.append("%s: peak_max must be from the least peak (%d) to the tray (%d)" % [where, t.peak.x, t.tray])
+				if t.waves.is_empty():
+					errors.append("%s: peak_max needs waves (generator version 8)" % where)
 			var fits := false
 			for m: int in range(t.screws.x, t.screws.y + 1):
 				fits = fits or m % maxi(new_slots, 1) == 0
@@ -365,6 +387,17 @@ static func load_text(text: String, errors: PackedStringArray) -> bool:
 			if not new_gifts.is_empty() and int(entry["level"]) <= int(new_gifts[-1]["level"]):
 				errors.append("gifts: levels must rise")
 			new_gifts.append(entry)
+	var new_margin := 0
+	var new_look := PackedInt32Array([0, 0, 0])
+	if d.has("second_look"):
+		var look: Variant = d.get("second_look")
+		if not look is Dictionary:
+			errors.append("second_look must be an object")
+		else:
+			_exact_keys(look, SECOND_LOOK_KEYS, "second_look", errors)
+			new_margin = _int(look, "margin", 1, MAX_SECOND_LOOK_MARGIN, "second_look", errors)
+			for p: int in 3:
+				new_look[p] = _int(look, SECOND_LOOK_KEYS[p + 1], 0, MAX_SECOND_LOOK_GAMES, "second_look", errors)
 	var new_modes := _int(d, "modes_open_after_level", 0, 100000, "tuning", errors)
 	var new_recent := _int(d, "recent_blueprints_excluded", 0, 10, "tuning", errors)
 	if errors.size() > before:
@@ -392,6 +425,8 @@ static func load_text(text: String, errors: PackedStringArray) -> bool:
 	gifts = new_gifts
 	modes_open_after_level = new_modes
 	recent_blueprints_excluded = new_recent
+	second_look_margin = new_margin
+	second_look_games = new_look
 	var core := d.duplicate(true)
 	for key: String in NOT_IN_ATTEMPTS:
 		core.erase(key)

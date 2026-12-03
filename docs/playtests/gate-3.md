@@ -1,7 +1,8 @@
 # Playtest Gate 3: the skill ladder
 
 Owner: game-designer. For Bart, on his own phone, with the Phase 8 build (branch
-`difficulty-ladder`, generator version 8). Answers are blank for you to fill in.
+`difficulty-ladder`, generator version 8 with the rebuild of 3 December). Answers are blank for
+you to fill in.
 
 The one question for this gate: **from level 9 on, does each level ask you to think, and does
 the thinking climb in a way that feels fair?**
@@ -12,6 +13,9 @@ the thinking climb in a way that feels fair?**
   notice to win it. Random tapping should win about half of 9 to 11, under half from 12, and
   under a quarter of any level from 21.
 - A new coloring plants moments where nothing fits and only the right screws, dug out, will do.
+- Since your "continue", two fixes from my review are built: every level from 21 to 34 forgives
+  at least one wrong move, and a level near the edge of its rung is checked with more games before
+  it is kept. To make room, the crane board is out of the game for now.
 - Seven short habit lines, each shown once, on the first level of its tier: 9, 11, 21, 25, 35, 50
   and 75 (12 keeps the tray shrink line). A line stays at least 3.5 seconds, has no outline, and
   never shows on a replay, a Retry, the Daily or Relaxed.
@@ -70,23 +74,28 @@ Anything else (optional):
 
 ## Your decisions
 
-Nothing below changes until you choose. Any change means a rebuild of the level table.
+Nothing below changes until you choose. Any change means a rebuild of the level table. The
+first three rows are already built: confirm them or reverse them. "Go back" means dropping the
+one commit that built them, which returns the earlier build.
 
-| Decision | Options | I suggest | Your choice |
-|-|-|-|-|
-| Wrong moves forgiven on 21 to 40 (measured about 1, your 22 October line says 2) | accept / a least peak ceiling of 2 on tiers 5 and 6 in the next rebuild / other | the ceiling: every level 21 to 34 forgives at least one | |
-| Band edges (a few levels easier or harder than their rung) | a second look with more games / wider bands / leave | a second look | |
-| Schedule from level 100 | 7, 8, 8, 9, 10 as built / 8, 8, 9, 9, 10 / 8, 9, 9, 10, 10 | as built: it keeps a breather | |
-| Queue dots (the rest of the box queue as small dots) | yes / no | yes, not a blocker | |
-| The on-ramp (random tapping wins about half of 9 to 11) | keep / start the wall at level 9 | keep | |
-| Habit lines (at least 3.5 seconds, no outline) | keep / change (say what) | keep, unless your answers above say otherwise | |
+| Decision | This build does | Options | I suggest | Your choice |
+|-|-|-|-|-|
+| Wrong moves forgiven on 21 to 40 (your 22 October line says 2) | at least 1 on every level 21 to 34, nearly always exactly 1; the earlier build had some levels at 0 | keep / go back to the earlier build / other | keep: 2 would need the easier rung's digs | |
+| Band edges (a few levels easier or harder than their rung) | a second look with more games for the careless and one ahead players, not the digger | keep / add the digger look (three more boards leave the late levels) / go back | keep | |
+| Crane | in no mode now (it could not fit tier 5 with the second look) | accept / go back to the earlier build until crane has more covering | accept, and cover crane later | |
+| Schedule from level 100 | tiers 7, 8, 8, 9, 10 | keep / 8, 8, 9, 9, 10 / 8, 9, 9, 10, 10 | keep: it has a breather | |
+| Queue dots (the rest of the box queue as small dots) | no dots | yes / no | yes, not a blocker | |
+| The on-ramp (random tapping wins about half of 9 to 11) | an easy start | keep / start the wall at level 9 | keep | |
+| Habit lines | at least 3.5 seconds, no outline | keep / change (say what) | keep, unless your answers above say otherwise | |
 
 ## Where the numbers are
 
-- Wrong moves: GDD 6.9.4 (at most 2 and 1, measured 0.9 on 21 to 30 and 0.8 on 31 to 40); fun-4
-  session 5; qa-7 F3.
-- Band edges: GDD 6.9.11 and 12 item 22d (97 percent inside the widened bands; levels 70, 110
-  and 11); fun-4 session 5; qa-7 F1 and F5.
+- Wrong moves: GDD 6.9.4 (earlier build 0.9 on 21 to 30 and 0.8 on 31 to 40, some at 0; this
+  build none at 0) and 6.9.5 (G10c); fun-4 sessions 5 and 6; qa-7 F3.
+- Band edges: GDD 6.9.1 (the second look), 6.9.11 and 12 item 22d (widened fit 87 to 90 of 91;
+  levels 70 and 110 back to 0 percent one ahead); fun-4 sessions 5 and 6; qa-7 F1 and F5.
+- Crane: GDD 6.9.6 and 6.9.11 (0 of 300 attempts on tier 5 with the second look); fun-4
+  session 6.
 - From level 100: GDD 6.9.4 (wrong moves per level for each cycle); fun-4 points 1 and 9.
 - Queue dots: fun-4 point 3 (the levels are fair without them).
 - On-ramp: GDD 6.9.2 and 12 item 22g; qa-7 section 4 (random wins 56 percent on 9 to 11).

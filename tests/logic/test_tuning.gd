@@ -53,7 +53,15 @@ func test_15a_tuning_file_loads_and_matches_the_gdd() -> void:
 		skips.append(",".join(t.skip))
 	check_eq(trays, [5, 5, 4, 4, 3, 3, 3, 3, 3, 3], "trays")
 	check_eq(peaks, [0, 0, 1, 1, 1, 2, 2, 2, 3, 3], "least peaks")
-	check_eq(skips, ["lighthouse,rocket,sailboat,snowman", "pagoda,rocket,snowman", "lighthouse,rocket,snowman", "lighthouse,rocket", "barn,butterfly,lighthouse,rocket,train", "barn,rings,train", "butterfly,crane,dominoes", "dominoes,falling-blocks,jellyfish,skyline,ziggurat", "bookshelf,catface,dominoes,falling-blocks,ferris-wheel,skyline", "catface,dominoes"], "boards each tier skips (the lead's 300 attempt profile of every board)")
+	check_eq(skips, ["lighthouse,rocket,sailboat,snowman", "house,pagoda,rocket,snowman", "lighthouse,rocket,snowman", "lighthouse,rocket", "barn,butterfly,crane,lighthouse,rocket,train", "barn,rings,train", "butterfly,crane,dominoes", "dominoes,falling-blocks,jellyfish,skyline,ziggurat", "bookshelf,catface,dominoes,falling-blocks,ferris-wheel,skyline,ziggurat", "catface,dominoes"], "boards each tier skips (the lead's 300 attempt profile of every board, and the boards that kept none of 300 under G10c and G11b)")
+	check(LevelCatalog.load_all(), "the catalog loads")
+	var dealt := []
+	for t: Tuning.TierSpec in Tuning.tiers:
+		var n := 0
+		for bp: LevelData in LevelCatalog.blueprints:
+			n += 1 if LevelCatalog.suits_tier(bp, t) else 0
+		dealt.append(n)
+	check_eq(dealt, [8, 8, 11, 8, 8, 8, 8, 10, 8, 9], "boards each tier suits, so deals")
 	# Section 6.9 (G11): each tier's bands for the test players, its wave plans and far share.
 	var bands := []
 	var waves := []
@@ -91,6 +99,13 @@ func test_15a_tuning_file_loads_and_matches_the_gdd() -> void:
 		[[3, 3], [3, 3, 3], [3, 3, 2]],
 	], "the wave plans")
 	check_eq(far, [0, 0, 0, 0, 0, 0, 0, 50, 50, 50], "far tray colors, percent")
+	# G11b and G10c (the designer, 3 December 2026): the second look without the digger, and a
+	# ceiling of 2 on the least peak on tiers 5 and 6.
+	check_eq([Tuning.second_look_margin, Tuning.second_look_games], [10, PackedInt32Array([128, 64, 0])], "the second look: margin, then careless, one ahead and digger games")
+	var ceilings := []
+	for t: Tuning.TierSpec in Tuning.tiers:
+		ceilings.append(t.peak_max)
+	check_eq(ceilings, [-1, -1, -1, -1, 2, 2, -1, -1, -1, -1], "peak_max per tier")
 	var first := []
 	for t: Tuning.TierSpec in Tuning.tiers:
 		first.append(t.first_wave)
@@ -189,6 +204,19 @@ func test_15a_a_bad_tuning_file_is_caught_and_changes_nothing() -> void:
 		"first wave too late": func(d: Dictionary) -> void: d["tiers"][0]["first_wave"] = Tuning.MAX_FIRST_WAVE + 1,
 		"first wave fraction": func(d: Dictionary) -> void: d["tiers"][0]["first_wave"] = 1.5,
 		"first wave text": func(d: Dictionary) -> void: d["tiers"][0]["first_wave"] = "1",
+		"second look not an object": func(d: Dictionary) -> void: d["second_look"] = 10,
+		"second look missing digger": func(d: Dictionary) -> void: d["second_look"] = {"margin": 10, "careless": 128, "one_ahead": 64},
+		"second look extra key": func(d: Dictionary) -> void: d["second_look"] = {"margin": 10, "careless": 128, "one_ahead": 64, "digger": 48, "random": 1},
+		"second look margin 0": func(d: Dictionary) -> void: d["second_look"] = {"margin": 0, "careless": 128, "one_ahead": 64, "digger": 48},
+		"second look margin too wide": func(d: Dictionary) -> void: d["second_look"] = {"margin": Tuning.MAX_SECOND_LOOK_MARGIN + 1, "careless": 128, "one_ahead": 64, "digger": 48},
+		"second look negative games": func(d: Dictionary) -> void: d["second_look"] = {"margin": 10, "careless": -1, "one_ahead": 64, "digger": 48},
+		"second look too many games": func(d: Dictionary) -> void: d["second_look"] = {"margin": 10, "careless": Tuning.MAX_SECOND_LOOK_GAMES + 1, "one_ahead": 64, "digger": 48},
+		"second look fraction": func(d: Dictionary) -> void: d["second_look"] = {"margin": 10, "careless": 128, "one_ahead": 64.5, "digger": 48},
+		"peak max 0": func(d: Dictionary) -> void: d["tiers"][4]["peak_max"] = 0,
+		"peak max above the tray": func(d: Dictionary) -> void: d["tiers"][4]["peak_max"] = 4,
+		"peak max below the floor": func(d: Dictionary) -> void: d["tiers"][8]["peak_max"] = 2,
+		"peak max fraction": func(d: Dictionary) -> void: d["tiers"][4]["peak_max"] = 2.5,
+		"peak max without waves": _ceiling_without_waves,
 	}
 	for label: String in edits:
 		var d: Dictionary = good.duplicate(true)
@@ -202,11 +230,17 @@ func test_15a_a_bad_tuning_file_is_caught_and_changes_nothing() -> void:
 	check_eq(_state(), before, "nothing changed")
 
 
+## A bad edit: a ceiling on a tier with no wave plans (the version 7 path has no G10c).
+func _ceiling_without_waves(d: Dictionary) -> void:
+	d["tiers"][4]["waves"] = []
+	d["tiers"][4]["peak_max"] = 2
+
+
 func _state() -> String:
 	var tiers := PackedStringArray()
 	for t: Tuning.TierSpec in Tuning.tiers:
-		tiers.append("%d %s %s %s %s %s %d %d %s %s %s %s %s %s %d %d" % [t.tier, t.group, t.screws, t.colors, t.layers, t.tray_uses, t.novice, t.tray, t.peak, t.skip, t.careless, t.one_ahead, t.digger, t.waves, t.far, t.first_wave])
-	return var_to_str([Tuning.gifts, Tuning.tray_size, Tuning.relaxed_tray, Tuning.open_boxes, Tuning.box_slots, Tuning.preview, Tuning.tutorial_levels, tiers, Tuning.sawtooth_steps, Tuning.sawtooth_bases, Tuning.sawtooth_ranges, Tuning.tray_par_slack, Tuning.par_base_s, Tuning.par_tenths, Tuning.par_round_s, Tuning.daily_tier, Tuning.daily_slack, Tuning.daily_group, Tuning.relaxed, Tuning.helpers, Tuning.unlocks, Tuning.modes_open_after_level, Tuning.recent_blueprints_excluded])
+		tiers.append("%d %s %s %s %s %s %d %d %s %s %s %s %s %s %d %d %d" % [t.tier, t.group, t.screws, t.colors, t.layers, t.tray_uses, t.novice, t.tray, t.peak, t.skip, t.careless, t.one_ahead, t.digger, t.waves, t.far, t.first_wave, t.peak_max])
+	return var_to_str([Tuning.second_look_margin, Tuning.second_look_games, Tuning.gifts, Tuning.tray_size, Tuning.relaxed_tray, Tuning.open_boxes, Tuning.box_slots, Tuning.preview, Tuning.tutorial_levels, tiers, Tuning.sawtooth_steps, Tuning.sawtooth_bases, Tuning.sawtooth_ranges, Tuning.tray_par_slack, Tuning.par_base_s, Tuning.par_tenths, Tuning.par_round_s, Tuning.daily_tier, Tuning.daily_slack, Tuning.daily_group, Tuning.relaxed, Tuning.helpers, Tuning.unlocks, Tuning.modes_open_after_level, Tuning.recent_blueprints_excluded])
 
 
 func test_6_8_a_tier_without_tray_peak_or_skip_keeps_the_old_meaning() -> void:
@@ -231,7 +265,7 @@ func test_g11_a_tier_without_bands_or_waves_asks_for_none() -> void:
 	# generator colors it as version 7 did), no far tray colors.
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Tuning.PATH))
 	for row: Dictionary in d["tiers"]:
-		for key: String in ["careless", "one_ahead", "digger", "waves", "far"]:
+		for key: String in ["careless", "one_ahead", "digger", "waves", "far", "peak_max"]:
 			row.erase(key)
 	var errors := PackedStringArray()
 	check(Tuning.load_text(JSON.stringify(d), errors), "loads: %s" % "; ".join(errors))
@@ -276,6 +310,37 @@ func test_g11_first_wave_is_optional_and_strict() -> void:
 		got.append(t.first_wave)
 	check_eq(got, [1, 1, 1, 1, 1, 0, 0, Tuning.MAX_FIRST_WAVE, 0, 0], "first_wave per tier")
 	check_eq(Tuning.tier(3).copy().first_wave, 1, "copy() keeps it")
+
+
+func test_g11b_g10c_second_look_and_peak_max_are_optional_and_strict() -> void:
+	# The designer's two rules of 3 December 2026 (qa-7 F1 and F3). Without the keys: no second
+	# look and no ceiling, so the levels are those of before.
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Tuning.PATH))
+	d.erase("second_look")
+	for row: Dictionary in d["tiers"]:
+		row.erase("peak_max")
+	var errors := PackedStringArray()
+	check(Tuning.load_text(JSON.stringify(d), errors), "loads without them: %s" % "; ".join(errors))
+	_changed = true
+	check_eq([Tuning.second_look_margin, Tuning.second_look_games], [0, PackedInt32Array([0, 0, 0])], "no second look")
+	for t: Tuning.TierSpec in Tuning.tiers:
+		check_eq(t.peak_max, -1, "tier %d: no ceiling" % t.tier)
+	var without := Tuning.data_hash
+	d["second_look"] = {"margin": 10, "careless": 128, "one_ahead": 64, "digger": 48}
+	d["tiers"][4]["peak_max"] = 2
+	d["tiers"][5]["peak_max"] = 2
+	check(Tuning.load_text(JSON.stringify(d), errors), "loads with them: %s" % "; ".join(errors))
+	check_eq([Tuning.second_look_margin, Tuning.second_look_games], [10, PackedInt32Array([128, 64, 48])], "the second look by player")
+	var ceilings := []
+	for t: Tuning.TierSpec in Tuning.tiers:
+		ceilings.append(t.peak_max)
+	check_eq(ceilings, [-1, -1, -1, -1, 2, 2, -1, -1, -1, -1], "peak_max per tier")
+	check_eq(Tuning.tier(5).copy().peak_max, 2, "copy() keeps it")
+	check(Tuning.data_hash != without, "both change what an attempt does, so the hints table's fingerprint")
+	# A count of 0 leaves that player out of the second look.
+	d["second_look"]["digger"] = 0
+	check(Tuning.load_text(JSON.stringify(d), errors), "a count of 0 loads: %s" % "; ".join(errors))
+	check_eq(Tuning.second_look_games, PackedInt32Array([128, 64, 0]), "no second look for the digger")
 
 
 func test_6_8_fixture_trays_peaks_and_ranges() -> void:

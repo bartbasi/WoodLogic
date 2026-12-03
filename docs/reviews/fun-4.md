@@ -383,3 +383,66 @@ is the one I would fix first, as the first level that asks for a choice.
   number Bart chose, so I put it first for him. QA calls the owl "one of the 5 boards of tier 5";
   tier 5 deals 9 (bridge, owl, pagoda, tree, balloon, rings, bricks, crane, weave).
 - With QA's F1 fix: I prefer the second look over wider bands, for the reasons above.
+
+## Session 6: the two rules, measured (3 December 2026)
+
+Bart read the report and said to continue. The engine built the second look and `peak_max` and
+profiled them (build/engine/p5/: 300 attempts per board and tier, then 91 kept levels of tiers 5
+to 10 replayed with 200 fresh games per player). My condition (a tier under 6 boards or a keep
+rate halved comes back to me) was triggered, so this is my call.
+
+**Decision.** Build both rules, without a digger look, and take three boards off:
+
+- `"second_look": {"margin": 10, "careless": 128, "one_ahead": 64, "digger": 0}`
+- tier 5 and tier 6: `"peak_max": 2`
+- tier 2 `"skip": ["house", "pagoda", "rocket", "snowman"]`
+- tier 5 `"skip": ["barn", "butterfly", "crane", "lighthouse", "rocket", "train"]`
+- tier 9 `"skip": ["bookshelf", "catface", "dominoes", "falling-blocks", "ferris-wheel", "skyline", "ziggurat"]`
+
+**Why.**
+- **Variety is counted by zeros, not by "boards keeping 3".** The offline search has 5000
+  attempts a level, and a board at 1 of 300 gets its levels: in version 8 crane kept 1 of 300 on
+  tier 5 and still had a sixth of tier 5's levels. So the count that matters is boards at 0 of
+  300. With the digger look at 0 there are three, house on tier 2, crane on tier 5 and ziggurat
+  on tier 9 (the lead's note says ziggurat is a zero with the digger look only, but
+  cap-nodig-8-9-10.csv has it at 0 too). My session 3 rule takes them off. It would also take off
+  a board at 1 of 300 where the tier still deals 8 without it; there is none (tiers 2, 4, 5, 6
+  and 7 have boards at 1, but each would fall to 7). Every tier deals 8 to 11 boards.
+- **The ceiling: yes on both tiers.** On tier 5 it costs 1 percent and removes the 2 zero levels.
+  On tier 6 it costs 37 percent (bricks 47 to 15, castle 9 to 2) but leaves no board at 0, and it
+  turns 3 of 13 levels that forgave nothing into 1. The cost is offline build time, not variety.
+- **The second look on careless and one ahead: yes.** With it, levels 70 and 110 go to 0 percent
+  one ahead, and the two rules together take the widened fit from 87 to 90 of 91. Its price lands
+  on tiers 2 to 5 (25 to 46 percent fewer kept), which deal only levels 11 to 49 and the Daily. A
+  margin of 5 does not save tier 2 or tier 5, so 10 stays.
+- **No digger look.** It would add 4 levels inside the bands (68 to 72 of 91) and one in the
+  widened bands (90 to 91), and cut the worst miss from 12.5 to 8.5 points. For that it costs
+  tiers 7 to 10 another 10 to 24 points of keep rate, puts skyline on tier 7 at 0, and drops
+  steamboat on tier 8 and jellyfish on tier 10 to 1 of 300, so my rule would take three more boards
+  off the late tiers. From level 100 the game cycles tiers 7 to 10 forever, so variety there is
+  worth more than four levels in ninety. The miss left (level 30, digger 47.5 percent against 60
+  to 100) is a hard level that is a little harder than meant.
+
+**What it costs a player.** Crane leaves the game: it suits only tier 5, Relaxed medium honors
+the skip lists, and Relaxed easy stops at 21 screws. The Daily walks 8 boards instead of 9. House
+stays on tiers 1 and 3 (levels 9, 10 and 12 to 15), ziggurat on tiers 7 and 10. Wrong moves on 21
+to 49 become 1 on nearly every level instead of 0 on some, still not Bart's 2 (session 5).
+
+**For Bart, in three sentences.** The two rules work: they bring the outlier levels back to
+their rung and stop any level from 21 to 34 from forgiving no wrong move, and the price is one
+board (crane) and some offline build time. I left out the digger's second look, because it would
+take three more boards from the levels that repeat forever for a small gain in accuracy. If he
+would rather keep crane, the alternative is to ship version 8 as committed and give crane more
+covering first (docs/LATER.md).
+
+**For docs/LATER.md.** Crane: two or three more covered screws (it has 3 of 24), so it carries
+tier 5 again with the second look. A second look for the digger only
+where its band is wider than the margin (tiers 5 to 9), if a later profile shows it costs no
+board.
+
+**The rebuild (build/engine/levels-p5-final/report.md).** Every level from 9 to 3000 and every
+hinted Daily was kept; every tier still deals all its boards (largest share 16 percent), no
+sampled level forgives 0, and the closest call is an owl Daily at 4501 of 5000 attempts, so owl
+on tier 5 is the board to watch. Nothing in it changes my recommendation. Names: in the code the
+ceiling is G10c and the second look G11b, so tight endings, called G11b in point 2 and sessions
+2 and 5, is now G11c.

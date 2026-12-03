@@ -141,7 +141,7 @@ Play (game-designer, ux-designer, lead):
   player learns the queue by retrying, which is memory, not logic. The game designer measured
   that seeing the whole queue does not make levels easier for a test player, so it is a
   readability change. The level 50 line could then say that the dots show what comes next.
-- **Tight endings as a rule (G11b).** Replay the coloring's own solution to the start of its
+- **Tight endings as a rule (G11c).** Replay the coloring's own solution to the start of its
   last wave and play the test players from there, with a ceiling on their win share, so a
   level cannot be decided in its first five taps and coast after that.
 - **Covering for the eleven flat boards** (heart, kite, mug, mushroom, signpost, flower,
@@ -153,6 +153,14 @@ Play (game-designer, ux-designer, lead):
   every tier it fits skips it, and Relaxed hard honors skip lists. Either Relaxed ignores the
   skip lists (it has no bands), or the board gets more covering.
 - **Rocket is in Relaxed easy only,** like the other flat boards.
+- **Crane is in no mode now.** With the second look no sampled attempt on it is kept on tier
+  5, the only tier it fits, so it is on that tier's skip list. Two or three more covered
+  screws (it has 3 of 24) should let it carry tier 5 again.
+- **Owl on tier 5 is the board to watch.** A Daily on owl needed 4,501 of the 5,000 attempts
+  in the offline search. If a later change pushes one past the budget, deepen owl's covering,
+  or take it off tier 5 if the tier can still deal 6 boards.
+- **Lighthouse made no stored level for tier 2** (the pool holds 7). Harmless while the table
+  covers levels to 3,000; it belongs with the covering for the flat boards.
 - **A coloring that plants a "match should wait" moment on purpose.** On some of the hardest
   levels the deciding mistake is a match taken too early. Today that happens by chance.
 - **A hint on request in Pause** that shows the last habit line again.
@@ -169,19 +177,20 @@ Tools (game-designer, lead):
   a band on tiers 6 to 8.
 - **A report of where all attempts land,** not only the kept ones, so bands can be set where
   levels exist (tonight this was a scratch script).
-- **Confirm a kept level with more games.** A level is kept on 32 careless games and 16 each
-  for the one ahead player and the digger, so kept levels lean toward the lucky side of a
-  band's edge. QA measured 193 levels again with 100 to 200 fresh games: 87 percent sit inside
-  both bands and 97 percent inside the bands widened by 10 points. The worst are level 70
-  (one ahead wins 29 percent against a band of 0 to 10) and level 110 (23 percent against 0 to
-  5). A second look with 64 to 128 more games whenever the first share is near an edge would
-  fix it. It lowers the share of attempts kept and changes every level, so it belongs to a
-  planned rebuild (docs/reviews/qa-7.md F1, docs/reviews/fun-4.md).
-- **A ceiling on the true least peak** on tiers 5 and 6 (for example `"peak_max": 2`), so every
-  level from 21 to 34 forgives at least one wrong move. Measured, levels 21 to 40 forgive 0.8
-  to 0.9 wrong moves on average and some forgive none, against Bart's line of 2 from level 21
-  (docs/reviews/qa-7.md F3, GDD 6.9.4). The game designer recommends it for the next planned
-  rebuild, after measuring what it does to the share of attempts kept.
+- **A board health table in tools/levels:** kept of 300 attempts per board and tier under the
+  current rules, with boards under 3 flagged, to run before every rebuild. The boards that
+  keep nothing were found by hand twice.
+- **Write the games played into the pool files,** so a stored level reports them too.
+- **A second look for the digger.** The second look (GDD 6.9.1, G11b) is built for the careless
+  and the one ahead player. The digger is left out: its look would have cost three more
+  boards on tiers 7 to 10. Measured with 100 fresh games, the only shares still more than 10
+  points outside a band are the digger's, on six levels of tiers 8 and 9 out of 132. A look
+  only where the digger's band is wider than the margin (tiers 5 to 9) may cost no board; it
+  needs a profile first.
+- **Two wrong moves from level 21.** The ceiling on the least peak (G10c) is built: every level
+  from 21 to 34 forgives at least one wrong move, nearly always exactly one. Bart's line of 22
+  October was two. The game designer's view is that two cannot come back on tier 5 without
+  depth 1 digs only, which is the simple game players complained about.
 - **More measurement:** wrong moves forgiven per level (not only per range), for levels 41 to
   99 and for the Dailies; and per tier the share of levels whose wave plan was fully built.
 - **Refuse a release build with a stale level table.** A small script that runs the two table

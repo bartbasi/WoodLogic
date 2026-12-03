@@ -44,12 +44,13 @@ extends SceneTree
 ##   --hints-file=PATH    the table --hints-merge writes, and the one the report loads instead
 ##                        of the shipped one
 ## report.md says how each level came (by hint, by search or from the stored pool) and has a
-## table per tier, the daily and each Relaxed band (tray, peak asked, the
+## table per tier, the daily and each Relaxed band (tray, the peak floor and ceiling asked, the
 ## solution's own and the least peak, W, timing, attempts, fallbacks, tray uses, the novice's
 ## taps and G9a, the last tray use and G9b, trap, pressure), the test players' win shares
-## against each tier's bands (G11), the share of attempts each rule turned down, a table per
-## range of GDD 6.8, the slowest levels, and a row per level. A share a level was not measured
-## for (no band asked, or a Relaxed level) is measured for the report. With the probe option, the
+## against each tier's bands (G11) with the games each share is over and how many levels took
+## a second look (G11b), the share of attempts each rule turned down, a table per range of GDD
+## 6.8, the slowest levels, and a row per level. A share a level was not measured for (no band
+## asked, or a Relaxed level) is measured for the report. With the probe option, the
 ## forgiveness tables and the wrong taps against each level's W (the tray less its least peak).
 ## Exits with 1 if any level was not solved with a complete search, or a repeat differed.
 
@@ -220,6 +221,8 @@ func _row(req: Array, g: GeneratedLevel) -> Dictionary:
 	var budget: int = Generator.MAX_STATES[clampi(level.tier, 1, 10) - 1] * 2
 	var least := Generator.least_peak(level, g.solve, asked if not g.fell_back else 0, budget)
 	var shares := _player_shares(g)
+	var games := _player_games(g, shares)
+	var ceiling := Tuning.tier(clampi(level.tier, 1, Tuning.tiers.size())).peak_max if plan.bands and level.kind != LevelData.TUTORIAL else -1
 	var group := "tier %d" % level.tier
 	if level.kind == LevelData.DAILY:
 		group = "daily"
@@ -249,6 +252,7 @@ func _row(req: Array, g: GeneratedLevel) -> Dictionary:
 		"careless": shares[Solver.CARELESS],
 		"one_ahead": shares[Solver.ONE_AHEAD],
 		"digger": shares[Solver.DIGGER],
+		"games": games,
 		"in_bands": _in_bands(level, shares),
 		"attempts": g.attempts,
 		"attempt": g.attempt,
@@ -269,6 +273,7 @@ func _row(req: Array, g: GeneratedLevel) -> Dictionary:
 		"g5": _first_tap_fits(level),
 		"tray": level.tray_size,
 		"peak": asked,
+		"ceiling": ceiling,
 		"sol_peak": g.solve.peak_tray,
 		"least_peak": least,
 		"w": level.tray_size - (least if least >= 0 else g.solve.peak_tray),
@@ -289,9 +294,9 @@ func _report(rows: Array[Dictionary], opt: Dictionary, total_ms: int) -> String:
 	lines.append_array(_waves_table())
 	lines.append("G9 (GDD 6.4.1) is required on tiers %s for G9a (novice taps at least ceil(screws / %d)) and %s for G9b (last tray use after the first third); elsewhere it is only measured." % [_tier_list(Generator.SURVIVAL_TIERS), Generator.SURVIVAL_DIVISOR, _tier_list(Generator.LATE_TRAY_TIERS)])
 	lines.append("")
-	lines.append("G10 (GDD 6.8): each tier's tray and least peak tray load. Peak: the one asked for / the solution's own (median) / the least over every solution (median, range). W, the wrong taps the tray can take at its tightest moment: the tray less the least peak.")
+	lines.append("G10 (GDD 6.8): each tier's tray and least peak tray load. Peak: the floor asked for (G10) / the ceiling (G10c, the tier's peak_max; \"none\" without one) / the solution's own (median) / the least over every solution (median, range). W, the wrong taps the tray can take at its tightest moment: the tray less the least peak.")
 	lines.append("")
-	lines.append("| Tier | Levels | Tray | Peak asked / solution / least | W (median, range) | Generation ms (median / 95th / worst) | Solve ms (worst) | States (median / worst) | States, all tries (worst) | Attempts (median / worst) | Fell back | Fewest tray uses | Novice loses | Novice taps (median / least) | Hold G9a | Last tray use (median / latest) | Hold G9b | Trap (mean) | Pressure kept |")
+	lines.append("| Tier | Levels | Tray | Peak floor / ceiling / solution / least | W (median, range) | Generation ms (median / 95th / worst) | Solve ms (worst) | States (median / worst) | States, all tries (worst) | Attempts (median / worst) | Fell back | Fewest tray uses | Novice loses | Novice taps (median / least) | Hold G9a | Last tray use (median / latest) | Hold G9b | Trap (mean) | Pressure kept |")
 	lines.append("|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|")
 	var labels: Array[String] = ["tutorial"]
 	for t: int in range(1, 11):
@@ -345,7 +350,8 @@ func _report(rows: Array[Dictionary], opt: Dictionary, total_ms: int) -> String:
 		var leasts := _values(group, "least_peak")
 		var ws := _values(group, "w")
 		var tray_text := str(trays[0]) if trays[0] == trays[-1] else "%d to %d" % [trays[0], trays[-1]]
-		var peak_text := "%s / %d / %d (%d to %d)" % [str(asked[0]) if asked[0] == asked[-1] else "%d to %d" % [asked[0], asked[-1]], _median(sol_peaks), _median(leasts), leasts[0], leasts[-1]]
+		var ceilings := _values(group, "ceiling")
+		var peak_text := "%s / %s / %d / %d (%d to %d)" % [str(asked[0]) if asked[0] == asked[-1] else "%d to %d" % [asked[0], asked[-1]], _ceiling_text(ceilings), _median(sol_peaks), _median(leasts), leasts[0], leasts[-1]]
 		lines.append("| %s | %d | %s | %s | %d (%d to %d) | %d / %d / %d | %d | %d / %d | %d | %d / %d | %d (%d%%) | %s | %d | %d / %d | %d | %d / %d | %d | %.2f | %s |" % [label, group.size(), tray_text, peak_text, _median(ws), ws[0], ws[-1], _median(gen), _pct(gen, 0.95), gen[-1], solve[-1], _median(states), states[-1], all_states[-1], _median(attempts), attempts[-1], fell, int(round(100.0 * fell / group.size())), ", ".join(fewest_text), lose, _median(taps), taps[0], g9a, _median(last_tray), last_tray[-1], g9b, trap / group.size(), ", ".join(pressure_text)])
 	lines.append("")
 	lines.append_array(_players_table(rows, labels))
@@ -389,17 +395,20 @@ func _report(rows: Array[Dictionary], opt: Dictionary, total_ms: int) -> String:
 	lines.append("")
 	lines.append("Novice taps: the taps the novice makes before the level is lost (all of them when it wins), with G9a's need in brackets. Last tray use: the tap number of the solution's last tray use, of the screws (0: none).")
 	lines.append("")
-	lines.append("Careless, one ahead, digger: the test players' win shares (G11), with \"out\" where a share is outside the tier's band. Attempt: the index of the attempt kept (version 8). Waves: the plan and what the walk built. Came: by hint (the hints table's attempt, made alone), by search, or stored (the fallback pool); a hint that was not kept says so.")
+	lines.append("Careless, one ahead, digger: the test players' win shares (G11), with \"out\" where a share is outside the tier's band. Games: the games each share is over (careless / one ahead / digger; more than the first look's after a second look, ? where a stored level does not say). Least peak: \"over\" when above the ceiling. Attempt: the index of the attempt kept (version 8). Waves: the plan and what the walk built. Came: by hint (the hints table's attempt, made alone), by search, or stored (the fallback pool); a hint that was not kept says so.")
 	lines.append("")
-	lines.append("| Level | Kind | Tier | Blueprint | Variation | Screws | Colors | Layers | Covered % | First tap fits a box (G5) | Fewest tray uses | Tray par | Tray | Peak asked / solution / least | W | Novice | Novice taps (need) | Last tray use | Trap | Careless | One ahead | Digger | Attempts | Attempt kept | Waves | Came | Fallback | Generation ms | Solve ms | States | Turned down | Picture |")
-	lines.append("|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|")
+	lines.append("| Level | Kind | Tier | Blueprint | Variation | Screws | Colors | Layers | Covered % | First tap fits a box (G5) | Fewest tray uses | Tray par | Tray | Peak floor / ceiling / solution / least | W | Novice | Novice taps (need) | Last tray use | Trap | Careless | One ahead | Digger | Games | Attempts | Attempt kept | Waves | Came | Fallback | Generation ms | Solve ms | States | Turned down | Picture |")
+	lines.append("|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|")
 	for r: Dictionary in rows:
 		var tier_spec := Tuning.tier(clampi(int(r["tier"]), 1, Tuning.tiers.size()))
 		var share_cells := PackedStringArray()
 		for p: int in Solver.PLAYER_NAMES.size():
 			var share: float = r[["careless", "one_ahead", "digger"][p]]
 			share_cells.append(_share_text(share) + ("" if _share_in(share, tier_spec.band(p)) or r["kind"] == "relaxed" else " out"))
-		lines.append("| %s | %s | %d | %s | %s | %d | %d | %d | %d | %s | %d | %d | %d | %d / %d / %s | %d | %s | %d (%d)%s | %d of %d%s | %.2f | %s | %d | %s | %s | %s | %s | %d | %d | %d | %s | %s |" % [r["key"], r["kind"], r["tier"], r["blueprint"], r["variation"], r["screws"], r["colors"], r["layers"], r["covered"], "yes" if r["g5"] else "NO", r["fewest"], r["tray_par"], r["tray"], r["peak"], r["sol_peak"], str(r["least_peak"]) if int(r["least_peak"]) >= 0 else "not proven", r["w"], r["novice"], r["novice_taps"], r["need"], "" if r["g9a"] else " short", r["last_tray"], r["screws"], "" if r["g9b"] else " early", r["trap"], " | ".join(share_cells), r["attempts"], str(r["attempt"]) if int(r["attempt"]) >= 0 else "", str(r["waves"]).replace("|", "/"), _came_text(r), "yes" if r["fell_back"] else "", r["gen_ms"], r["solve_ms"], r["states"], r["rejections"], "png/%s.png" % str(r["key"]).replace(":", "-")])
+		var least_cell := str(r["least_peak"]) if int(r["least_peak"]) >= 0 else "not proven"
+		if int(r["ceiling"]) > 0 and int(r["least_peak"]) > int(r["ceiling"]):
+			least_cell += " over"
+		lines.append("| %s | %s | %d | %s | %s | %d | %d | %d | %d | %s | %d | %d | %d | %d / %s / %d / %s | %d | %s | %d (%d)%s | %d of %d%s | %.2f | %s | %s | %d | %s | %s | %s | %s | %d | %d | %d | %s | %s |" % [r["key"], r["kind"], r["tier"], r["blueprint"], r["variation"], r["screws"], r["colors"], r["layers"], r["covered"], "yes" if r["g5"] else "NO", r["fewest"], r["tray_par"], r["tray"], r["peak"], str(r["ceiling"]) if int(r["ceiling"]) > 0 else "none", r["sol_peak"], least_cell, r["w"], r["novice"], r["novice_taps"], r["need"], "" if r["g9a"] else " short", r["last_tray"], r["screws"], "" if r["g9b"] else " early", r["trap"], " | ".join(share_cells), _games_text(r["games"]), r["attempts"], str(r["attempt"]) if int(r["attempt"]) >= 0 else "", str(r["waves"]).replace("|", "/"), _came_text(r), "yes" if r["fell_back"] else "", r["gen_ms"], r["solve_ms"], r["states"], r["rejections"], "png/%s.png" % str(r["key"]).replace(":", "-")])
 	if opt["probe"]:
 		lines.append_array(_probe_levels(rows))
 	return "\n".join(lines) + "\n"
@@ -477,8 +486,8 @@ func _range_table(rows: Array[Dictionary]) -> PackedStringArray:
 	var lines := PackedStringArray()
 	lines.append("Numbered levels per range (GDD 6.8):")
 	lines.append("")
-	lines.append("| Levels | Levels made | By hint / search / stored | Fell back | Generation ms (median / 95th / worst) | Tray | Peak asked | Least peak (median, range) | W (median, range) | Careless wins % (median [25th to 75th]) | One ahead wins % | Digger wins % | Inside every band |")
-	lines.append("|-|-|-|-|-|-|-|-|-|-|-|-|-|")
+	lines.append("| Levels | Levels made | By hint / search / stored | Fell back | Generation ms (median / 95th / worst) | Tray | Peak asked | Ceiling | Least peak (median, range) | Over the ceiling | W (median, range) | Careless wins % (median [25th to 75th]) | One ahead wins % | Digger wins % | Second looks (careless / one ahead / digger) | Inside every band |")
+	lines.append("|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|")
 	for span: Vector2i in _ranges():
 		var group: Array[Dictionary] = []
 		for r: Dictionary in rows:
@@ -499,7 +508,7 @@ func _range_table(rows: Array[Dictionary]) -> PackedStringArray:
 		var inside := 0
 		for r: Dictionary in group:
 			inside += 1 if r["in_bands"] else 0
-		lines.append("| %s | %d | %d / %d / %d | %d (%d%%) | %d / %d / %d | %s | %s | %d (%d to %d) | %d (%d to %d) | %s | %s | %s | %d of %d |" % ["%d on" % span.x if span.y > 100000 else "%d to %d" % [span.x, span.y], group.size(), came["hint"], came["search"], came["stored"], fell, int(round(100.0 * fell / group.size())), _median(gen), _pct(gen, 0.95), gen[-1], _span_text(trays), _span_text(asked), _median(leasts), leasts[0], leasts[-1], _median(ws), ws[0], ws[-1], _spread_text(_floats(group, "careless")), _spread_text(_floats(group, "one_ahead")), _spread_text(_floats(group, "digger")), inside, group.size()])
+		lines.append("| %s | %d | %d / %d / %d | %d (%d%%) | %d / %d / %d | %s | %s | %s | %d (%d to %d) | %d | %d (%d to %d) | %s | %s | %s | %s | %d of %d |" % ["%d on" % span.x if span.y > 100000 else "%d to %d" % [span.x, span.y], group.size(), came["hint"], came["search"], came["stored"], fell, int(round(100.0 * fell / group.size())), _median(gen), _pct(gen, 0.95), gen[-1], _span_text(trays), _span_text(asked), _ceiling_text(_values(group, "ceiling")), _median(leasts), leasts[0], leasts[-1], _over_ceiling(group), _median(ws), ws[0], ws[-1], _spread_text(_floats(group, "careless")), _spread_text(_floats(group, "one_ahead")), _spread_text(_floats(group, "digger")), _second_looks(group), inside, group.size()])
 	lines.append("")
 	return lines
 
@@ -530,6 +539,54 @@ func _player_shares(g: GeneratedLevel) -> Array[float]:
 				solver = Solver.prepared(g.level)
 			out[p] = solver.share(p) if solver != null else -1.0
 	return out
+
+
+## The games each share of a level is over: what its generation recorded (SolveResult.games), the
+## first look's for a share measured here, and -1 where a stored level's file does not say.
+func _player_games(g: GeneratedLevel, shares: Array[float]) -> PackedInt32Array:
+	var out := PackedInt32Array([-1, -1, -1])
+	for p: int in 3:
+		if g.solve.games[p] > 0:
+			out[p] = g.solve.games[p]
+		elif shares[p] >= 0.0 and not g.fell_back:
+			out[p] = Solver.PLAYER_GAMES[p]
+	return out
+
+
+func _games_text(games: PackedInt32Array) -> String:
+	var parts := PackedStringArray()
+	for n: int in games:
+		parts.append(str(n) if n >= 0 else "?")
+	return " / ".join(parts)
+
+
+## Per player, how many of the rows had a share judged on more games than the first look's.
+func _second_looks(group: Array[Dictionary]) -> String:
+	var counts := PackedInt32Array([0, 0, 0])
+	for r: Dictionary in group:
+		var games: PackedInt32Array = r["games"]
+		for p: int in 3:
+			if games[p] > Solver.PLAYER_GAMES[p]:
+				counts[p] += 1
+	return "%d / %d / %d" % [counts[0], counts[1], counts[2]]
+
+
+## The ceilings (G10c) of a group's rows, sorted: "none", one number, or a range.
+func _ceiling_text(ceilings: PackedInt32Array) -> String:
+	if ceilings.is_empty() or ceilings[-1] <= 0:
+		return "none"
+	if ceilings[0] == ceilings[-1]:
+		return str(ceilings[0])
+	return "%s to %d" % [str(ceilings[0]) if ceilings[0] > 0 else "none", ceilings[-1]]
+
+
+## How many rows have a least peak above their ceiling (none should, for a kept level).
+func _over_ceiling(group: Array[Dictionary]) -> int:
+	var n := 0
+	for r: Dictionary in group:
+		if int(r["ceiling"]) > 0 and int(r["least_peak"]) > int(r["ceiling"]):
+			n += 1
+	return n
 
 
 ## True if every share a level's tier has a band for is inside it (G11); Relaxed levels and
@@ -563,10 +620,10 @@ func _floats(rows: Array[Dictionary], key: String) -> Array[float]:
 ## each tier's bands (G11).
 func _players_table(rows: Array[Dictionary], labels: Array[String]) -> PackedStringArray:
 	var lines := PackedStringArray()
-	lines.append("Test players (G11): each player's win share, median [25th to 75th percentile] in percent, and the tier's band. Careless is 1 less the trap. Inside: levels with every share in its band.")
+	lines.append("Test players (G11): each player's win share, median [25th to 75th percentile] in percent, and the tier's band. Careless is 1 less the trap. Inside: levels with every share in its band. Second looks (G11b): levels whose share was judged on more games, per player; %s." % (("a share within %d points of a band edge (not 0 or 100) plays %d / %d / %d more games (careless / one ahead / digger) after the first %d / %d / %d" % [Tuning.second_look_margin, Tuning.second_look_games[0], Tuning.second_look_games[1], Tuning.second_look_games[2], Solver.PLAYER_GAMES[0], Solver.PLAYER_GAMES[1], Solver.PLAYER_GAMES[2]]) if Tuning.second_look_margin > 0 else "the tuning has no second look"))
 	lines.append("")
-	lines.append("| Group | Levels | Careless band | Careless wins | One ahead band | One ahead wins | Digger band | Digger wins | Trap (mean) | Inside every band |")
-	lines.append("|-|-|-|-|-|-|-|-|-|-|")
+	lines.append("| Group | Levels | Careless band | Careless wins | One ahead band | One ahead wins | Digger band | Digger wins | Trap (mean) | Second looks (careless / one ahead / digger) | Inside every band |")
+	lines.append("|-|-|-|-|-|-|-|-|-|-|-|")
 	for label: String in labels:
 		var group: Array[Dictionary] = []
 		for r: Dictionary in rows:
@@ -585,7 +642,7 @@ func _players_table(rows: Array[Dictionary], labels: Array[String]) -> PackedStr
 		for p: int in 3:
 			var band := spec.band(p)
 			bands.append("none" if band.x < 0 or relaxed else "%d to %d" % [band.x, band.y])
-		lines.append("| %s | %d | %s | %s | %s | %s | %s | %s | %.2f | %d of %d |" % [label, group.size(), bands[0], _spread_text(_floats(group, "careless")), bands[1], _spread_text(_floats(group, "one_ahead")), bands[2], _spread_text(_floats(group, "digger")), trap / group.size(), inside, group.size()])
+		lines.append("| %s | %d | %s | %s | %s | %s | %s | %s | %.2f | %s | %d of %d |" % [label, group.size(), bands[0], _spread_text(_floats(group, "careless")), bands[1], _spread_text(_floats(group, "one_ahead")), bands[2], _spread_text(_floats(group, "digger")), trap / group.size(), _second_looks(group), inside, group.size()])
 	lines.append("")
 	return lines
 
@@ -1090,14 +1147,14 @@ func _waves_table() -> PackedStringArray:
 	var lines := PackedStringArray()
 	lines.append("Waves per tier (version 8). First wave: the screws taken before the first wave may fire; \"rule\" is the designer's (at least %d, and a single wave not before a third of the screws)." % Generator.FIRST_WAVE)
 	lines.append("")
-	lines.append("| Tier | Plans | First wave | Far |")
-	lines.append("|-|-|-|-|")
+	lines.append("| Tier | Plans | First wave | Far | Peak floor / ceiling |")
+	lines.append("|-|-|-|-|-|")
 	for t: int in range(1, Tuning.tiers.size() + 1):
 		var spec := Tuning.tier(t)
 		var plans := PackedStringArray()
 		for depths: PackedInt32Array in spec.waves:
 			plans.append(str(Array(depths)))
-		lines.append("| %d | %s | %s | %d%% |" % [t, " ".join(plans) if not plans.is_empty() else "none (version 7)", str(spec.first_wave) if spec.first_wave > 0 else "rule", spec.far])
+		lines.append("| %d | %s | %s | %d%% | %d / %s |" % [t, " ".join(plans) if not plans.is_empty() else "none (version 7)", str(spec.first_wave) if spec.first_wave > 0 else "rule", spec.far, spec.peak.x, str(spec.peak_max) if spec.peak_max > 0 else "none"])
 	lines.append("")
 	return lines
 
