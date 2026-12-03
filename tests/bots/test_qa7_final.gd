@@ -202,7 +202,7 @@ func test_final_build_the_stored_fallback_levels_are_version_8_levels_inside_the
 				var band := spec.band(player)
 				if band.x < 0:
 					continue
-				var pct := solver.share(player) * 100.0
+				var pct := solver.share(player, band, Tuning.second_look_games[player], Tuning.second_look_margin) * 100.0
 				if pct < band.x - 0.0001 or pct > band.y + 0.0001:
 					_note(found, "G11 the %s player's share is outside the band" % Solver.PLAYER_NAMES[player], "%s: %.1f%%, wanted %s" % [where, pct, str(band)])
 	check(total >= 20, "%d stored levels looked at" % total)

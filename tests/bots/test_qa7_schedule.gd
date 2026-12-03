@@ -339,3 +339,45 @@ func test_the_deal_is_fair_no_board_takes_more_than_a_quarter_of_any_tier_from_5
 				worst_id = id
 		print("        tier %d: %d levels on %d boards, the most used (%s) takes %.1f%%" % [t, totals[t], uses[t].size(), worst_id, worst * 100.0])
 		check(worst <= 0.25, "tier %d: %s takes %.1f%% of its %d levels (at most 25 percent)" % [t, worst_id, worst * 100.0, totals[t]])
+
+
+func test_6_9_1_the_second_look_and_6_9_5_the_peak_ceiling_in_the_data_match_the_gdd() -> void:
+	# GDD 6.9.1 (G11b): `"second_look": {"margin": 10, "careless": 128, "one_ahead": 64, "digger": 0}`.
+	var text := _text()
+	var at := text.find("**The second look, G11b**")
+	check(at >= 0, "the GDD describes the second look")
+	if at >= 0:
+		var snippet := text.substr(at, 400).replace("\n", " ")
+		var margin_at := snippet.find("\"margin\": ")
+		check(margin_at >= 0, "the GDD gives the margin")
+		if margin_at >= 0:
+			check_eq(snippet.substr(margin_at + 10, 3).to_int(), Tuning.second_look_margin, "second look margin (GDD 6.9.1)")
+		for key: String in ["careless", "one_ahead", "digger"]:
+			var k := snippet.find("\"%s\": " % key)
+			check(k >= 0, "the GDD gives the %s games" % key)
+			if k >= 0:
+				var player := Solver.CARELESS if key == "careless" else (Solver.ONE_AHEAD if key == "one_ahead" else Solver.DIGGER)
+				check_eq(snippet.substr(k + key.length() + 4, 4).to_int(), Tuning.second_look_games[player], "second look games for %s (GDD 6.9.1)" % key)
+	# 6.1 and 6.9.5 (G10c): a ceiling of 2 on tiers 5 and 6 only, and never below the least peak or above the tray.
+	for t: int in range(1, 11):
+		var spec := Tuning.tier(t)
+		if t == 5 or t == 6:
+			check_eq(spec.peak_max, 2, "tier %d peak ceiling" % t)
+		else:
+			check_eq(spec.peak_max, -1, "tier %d has no peak ceiling" % t)
+		if spec.peak_max > 0:
+			check(spec.peak_max >= spec.peak.x and spec.peak_max <= spec.tray, "tier %d: the ceiling %d is between the least peak %d and the tray %d" % [t, spec.peak_max, spec.peak.x, spec.tray])
+
+
+func test_crane_is_in_no_mode_at_all() -> void:
+	# fun-4 session 6: crane is off tier 5 (its only tier), so it is dealt to no numbered level, no
+	# Daily and no Relaxed band (Relaxed easy takes boards from 9 screws up; crane has more).
+	var crane := LevelCatalog.blueprint_index("crane")
+	check(crane >= 0, "crane is a blueprint")
+	for t: int in range(1, 11):
+		check(not LevelCatalog.suits[t - 1].has(crane), "tier %d suits crane" % t)
+	for band: String in ["easy", "medium", "hard"]:
+		var span: Vector2i = Tuning.relaxed[band]
+		for t: int in range(span.x, span.y + 1):
+			check(not Generator.relaxed_suits(band, t).has(crane), "Relaxed %s tier %d can deal crane" % [band, t])
+	check(not LevelCatalog.daily_pool.has(crane), "the Daily's pool holds crane")

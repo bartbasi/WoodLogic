@@ -125,8 +125,10 @@ func test_acc_22d_g11_every_kept_level_has_its_three_shares_inside_its_tiers_ban
 			check(reported >= 0.0, "%s: the %s share was measured (the tier names it)" % [where, pname])
 			var pct := reported * 100.0
 			check(pct >= band.x - 0.0001 and pct <= band.y + 0.0001, "%s: G11, the %s player wins %.1f%%, tier %d wants %s" % [where, pname, pct, g.level.tier, str(band)])
-			# And a fresh measure on the level as handed out gives the same share (same games).
-			var fresh := solver.share(player)
+			# And a fresh measure on the level as handed out gives the same share (same games, with the
+			# second look of G11b when the share is near an edge of its band: Solver.share's extra
+			# games and margin, from the tuning).
+			var fresh := solver.share(player, band, Tuning.second_look_games[player], Tuning.second_look_margin)
 			check(absf(fresh - reported) < 0.000001, "%s: the %s share measured again is %.4f, the generator reported %.4f" % [where, pname, fresh, reported])
 	print("        G11 checked %d shares on %d kept levels" % [checked, _kept_sample().size()])
 
@@ -506,3 +508,39 @@ func test_g4_g9a_and_g9b_are_still_measured_though_no_tier_requires_them() -> vo
 		told += 1
 	check(told >= 1, "%d kept levels checked" % told)
 	check(Generator.SURVIVAL_TIERS.is_empty() and Generator.LATE_TRAY_TIERS.is_empty(), "no tier requires G9a or G9b")
+
+
+func test_acc_22b_every_level_of_tiers_5_and_6_and_every_daily_forgives_at_least_one_wrong_move() -> void:
+	# GDD 22b, G10c (fun-4 session 6): tiers 5 and 6 keep a ceiling on the least peak (peak_max 2 of a
+	# tray of 3), so every level from 21 to 34 forgives at least 1 wrong move. From the player's side:
+	# the tray minus the TRUE least peak (the fewest slots any solution needs, by searches with a
+	# smaller tray, not the generator's own check) is at least 1. Numbered levels 21 to 49 of tiers 5
+	# and 6, and 12 dailies, which are tier 5.
+	var checked := 0
+	var worst := 99
+	var items: Array[Array] = []
+	for n: int in range(Tuning.tutorial_levels + 13, 50):
+		var tier := Tuning.tier_for_level(n)
+		if tier == 5 or tier == 6:
+			items.append([LevelData.NUMBERED, n])
+	var first_day := Seeds.day_number(2026, 12, 3)
+	for d: int in 12:
+		items.append([LevelData.DAILY, Seeds.date_of_day(first_day + d * 3)])
+	for item: Array in items:
+		var g := QaSample.level(int(item[0]), int(item[1]))
+		var where := QaSample.where(int(item[0]), int(item[1]))
+		check(g != null and g.level != null, "%s: a level" % where)
+		if g == null or g.level == null or g.fell_back or g.stopped:
+			continue
+		var spec := Tuning.tier(g.level.tier)
+		check(spec.peak_max > 0, "tier %d has a ceiling on the least peak" % spec.tier)
+		var peak := Generator.least_peak(g.level, g.solve, 1, 600000)
+		check(peak >= 1, "%s: the least peak was proven (%d)" % [where, peak])
+		if peak < 1:
+			continue
+		var forgiven := g.level.tray_size - peak
+		worst = mini(worst, forgiven)
+		check(forgiven >= 1, "%s: tray %d, true least peak %d, so %d wrong moves forgiven (at least 1)" % [where, g.level.tray_size, peak, forgiven])
+		checked += 1
+	print("        tiers 5 and 6, wrong moves forgiven: %d levels checked, the least is %d" % [checked, worst])
+	check(checked >= 12, "%d levels checked" % checked)

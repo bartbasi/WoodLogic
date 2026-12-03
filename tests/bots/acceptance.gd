@@ -271,10 +271,12 @@ func _check_tier(t: int) -> String:
 		var inside := true
 		if solver != null:
 			for player: int in 3:
-				var share := solver.share(player)
-				(shares[player] as Array).append(share)
 				var band := spec.band(player)
-				if not is_relaxed and not bool(d["fell"]) and band.x >= 0:
+				var held := not is_relaxed and not bool(d["fell"]) and band.x >= 0
+				# A kept level took the second look of G11b (Solver.share's extra games), so measure it the same way.
+				var share := solver.share(player, band if held else Vector2i(-1, -1), Tuning.second_look_games[player], Tuning.second_look_margin)
+				(shares[player] as Array).append(share)
+				if held:
 					var pct := share * 100.0
 					if pct < band.x - 0.0001 or pct > band.y + 0.0001:
 						inside = false
@@ -380,6 +382,8 @@ func _numbered_peaks() -> PackedStringArray:
 			continue
 		if spec.peak.x >= 2 and peak < spec.peak.x:
 			_fail("G10 no solution with one slot fewer than the least peak", where, "a solution needs only %d slots, tier %d wants a least peak of %d" % [peak, level.tier, spec.peak.x])
+		if spec.peak_max > 0 and peak > spec.peak_max:
+			_fail("G10c a solution whose tray never holds more than the tier's ceiling", where, "the true least peak is %d, tier %d allows at most %d" % [peak, level.tier, spec.peak_max])
 		if spec.peak.x == 1 and g.solve.fewest_tray_uses < 1:
 			_fail("G3 a least peak of 1 needs the tray", where, "fewest tray uses %d" % g.solve.fewest_tray_uses)
 		for r: Vector2i in ranges:

@@ -10,8 +10,9 @@ extends RefCounted
 ## no numbered level or Daily deals them, and Relaxed easy may.
 const FLAT_BOARDS: Array[String] = ["heart", "kite", "mug", "mushroom", "signpost", "flower", "target", "snowman", "rocket", "sailboat", "lighthouse"]
 
-## The ten boards no numbered level and no Daily may use (GDD 12 item 22f).
-const NO_NUMBERED: Array[String] = ["heart", "kite", "mug", "mushroom", "signpost", "flower", "target", "rocket", "snowman", "dominoes"]
+## The eleven boards no numbered level and no Daily may use (GDD 12 item 22f; crane since fun-4
+## session 6).
+const NO_NUMBERED: Array[String] = ["heart", "kite", "mug", "mushroom", "signpost", "flower", "target", "rocket", "snowman", "dominoes", "crane"]
 
 ## Two boards numbered levels may deal only on tier 2, which is level 11 (22f).
 const TIER_2_ONLY: Array[String] = ["lighthouse", "sailboat"]

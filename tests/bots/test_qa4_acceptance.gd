@@ -98,41 +98,62 @@ func test_acc_15a_the_tiers_in_tuning_json_match_the_gdd_6_1_table() -> void:
 	var lines := _text().split("\n")
 	var start := -1
 	for i: int in lines.size():
-		if lines[i].begins_with("| Tier | Group | Screws | Colors | Fewest tray uses (solver) | Tray | Least peak | Skip |"):
+		if lines[i].begins_with("| Tier | Group | Screws | Colors | Fewest tray uses (solver) | Tray | Least peak |"):
 			start = i
 			break
 	check(start >= 0, "the GDD has the Phase 8 table of tiers in 6.1")
 	if start < 0:
 		return
+	# The columns after "Least peak" are found by their names: the peak ceiling (G10c, from fun-4
+	# session 6), the skip list and the boards dealt. A missing column fails the test.
+	var heads := lines[start].split("|")
+	var col_ceiling := -1
+	var col_skip := -1
+	var col_dealt := -1
+	for c: int in heads.size():
+		match heads[c].strip_edges():
+			"Peak ceiling":
+				col_ceiling = c
+			"Skip":
+				col_skip = c
+			"Boards dealt":
+				col_dealt = c
+	check(col_ceiling > 0 and col_skip > 0 and col_dealt > 0, "the 6.1 table has the columns Peak ceiling, Skip and Boards dealt")
+	if col_ceiling < 0 or col_skip < 0 or col_dealt < 0:
+		return
 	var rows := 0
 	var dealt_rows := 0
+	var ceiling_rows := 0
 	var last_skip := ""
 	for i: int in range(start + 2, lines.size()):
 		if not lines[i].begins_with("|"):
 			break
 		var cells := lines[i].split("|")
-		if cells.size() < 10 or not cells[1].strip_edges().is_valid_int():
+		if cells.size() <= col_dealt or not cells[1].strip_edges().is_valid_int():
 			continue
 		var t := cells[1].strip_edges().to_int()
 		if t < 1 or t > 10:
 			continue
 		rows += 1
 		var spec := Tuning.tier(t)
-		if cells.size() >= 11 and cells[9].strip_edges().is_valid_int():
+		var ceiling_text := cells[col_ceiling].strip_edges()
+		check_eq(int(ceiling_text) if ceiling_text.is_valid_int() else -1, spec.peak_max, "tier %d peak ceiling (G10c; empty means none)" % t)
+		ceiling_rows += 1
+		if cells[col_dealt].strip_edges().is_valid_int():
 			# "Boards dealt": how many blueprints the tier suits after its skip list.
 			dealt_rows += 1
 			var dealt := 0
 			for bp: LevelData in LevelCatalog.blueprints:
 				if LevelCatalog.suits_tier(bp, spec):
 					dealt += 1
-			check_eq(cells[9].strip_edges().to_int(), dealt, "tier %d boards dealt (GDD 6.1, counted with suits_tier)" % t)
+			check_eq(cells[col_dealt].strip_edges().to_int(), dealt, "tier %d boards dealt (GDD 6.1, counted with suits_tier)" % t)
 		check_eq(cells[2].strip_edges().to_lower(), spec.group, "tier %d group" % t)
 		check_eq(_range(cells[3]), spec.screws, "tier %d screws" % t)
 		check_eq(_range(cells[4]), spec.colors, "tier %d colors" % t)
 		check_eq(_range(cells[5]), spec.tray_uses, "tier %d fewest tray uses" % t)
 		check_eq(cells[6].strip_edges().to_int(), spec.tray, "tier %d tray" % t)
 		check_eq(cells[7].strip_edges().to_int(), spec.peak.x, "tier %d least peak" % t)
-		var skip := cells[8].strip_edges()
+		var skip := cells[col_skip].strip_edges()
 		if skip == "the same":
 			skip = last_skip
 		var listed := PackedStringArray()
@@ -145,6 +166,7 @@ func test_acc_15a_the_tiers_in_tuning_json_match_the_gdd_6_1_table() -> void:
 		check_eq(spec.novice, Tuning.NOVICE_EITHER, "tier %d novice (not checked)" % t)
 		check_eq(spec.covered_pct, Vector2i(0, 100), "tier %d covered at start (reported only)" % t)
 	check_eq(rows, 10, "ten tier rows were found in the GDD")
+	check_eq(ceiling_rows, 10, "ten tier rows have a Peak ceiling cell")
 	check_eq(dealt_rows, 10, "ten tier rows have a \"Boards dealt\" cell in the GDD 6.1 table (the column is part of the check)")
 
 
