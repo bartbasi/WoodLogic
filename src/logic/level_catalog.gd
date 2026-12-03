@@ -10,6 +10,9 @@ extends RefCounted
 const BLUEPRINT_DIR := "res://data/blueprints"
 const TUTORIAL_DIR := "res://data/tutorial"
 const FALLBACK_DIR := "res://src/logic/fallback"
+## The hints table (see LevelHints and hint_for). A missing file is no error: every level is then
+## searched for on the phone.
+const HINTS_PATH := "res://src/logic/hints.json"
 ## See suits_tier.
 const COVER_PER_TRAY_USE := 2
 ## States for solving a tutorial level (they are tiny).
@@ -39,6 +42,11 @@ static var fallback: Array[Array] = []
 ## Per tier (index tier - 1): stored fallback levels made with Relaxed's tray, for Relaxed levels
 ## of a tier whose own tray is another (see Generator.stored_pool). Empty for the other tiers.
 static var relaxed_fallback: Array[Array] = []
+## The MD5 of the blueprints' data, by file name in order (see data_fingerprint).
+static var blueprint_hash: String = ""
+## The hints table, or null (see hint_for), and what became of the last load_hints.
+static var hints: LevelHints = null
+static var hints_status: String = "none"
 
 
 static func is_loaded() -> bool:
@@ -54,8 +62,11 @@ static func load_all(tuning_path: String = Tuning.PATH) -> bool:
 		return _load_ok
 	var ok := Tuning.load_file(tuning_path)
 	blueprints.clear()
+	var hashes := PackedStringArray()
 	for path: String in json_files(BLUEPRINT_DIR):
-		var level := LevelData.from_json(read_text(path))
+		var text := read_text(path)
+		hashes.append("%s:%s" % [path.get_file(), Tuning.canonical_md5(JSON.parse_string(text))])
+		var level := LevelData.from_json(text)
 		if level == null or level.kind != LevelData.BLUEPRINT:
 			push_error("blueprint %s could not be read" % path)
 			ok = false
@@ -70,8 +81,10 @@ static func load_all(tuning_path: String = Tuning.PATH) -> bool:
 			ok = false
 			continue
 		tutorials.append(level)
+	blueprint_hash = "\n".join(hashes).md5_text()
 	if not reload_fallback():
 		ok = false
+	load_hints()
 	_sort_blueprints()
 	numbered_schedule = Generator.numbered_schedule()
 	if (numbered_schedule[2] as PackedInt32Array).is_empty():
@@ -109,6 +122,52 @@ static func get_level(kind: int, number: int, band: String, stop: GenerationStop
 		out.gen_ms = (Time.get_ticks_usec() - started) / 1000
 		return out
 	return Generator.make(kind, number, band, stop)
+
+
+## Reads the hints table from path (tools/levels and the tests may load another; null clears
+## it). Main thread only, with no level being made. A table that is missing or broken is not
+## used; one made with another version or other data is kept but never used (see hint_for).
+## Returns hints_status: "none", "loaded", "stale: ..." or "broken: ...". Quiet: a stale or
+## broken table only costs time, never a level.
+static func load_hints(path: String = HINTS_PATH) -> String:
+	hints = null
+	var text := read_text(path) if path != "" else ""
+	if text == "":
+		hints_status = "none"
+		return hints_status
+	var errors := PackedStringArray()
+	hints = LevelHints.parse(text, errors)
+	if hints == null:
+		hints_status = "broken: " + "; ".join(errors)
+		return hints_status
+	hints_status = _hints_check(hints)
+	return hints_status
+
+
+## "loaded" if a table matches this generator and the data loaded now, else why not.
+static func _hints_check(t: LevelHints) -> String:
+	if t.generator_version != Generator.GENERATOR_VERSION:
+		return "stale: made for generator version %d, this is %d" % [t.generator_version, Generator.GENERATOR_VERSION]
+	if t.fingerprint != data_fingerprint():
+		return "stale: made with other tuning or blueprint data"
+	return "loaded"
+
+
+## What every attempt depends on besides the code (which GENERATOR_VERSION covers): the tuning
+## loaded now and the blueprints, as one MD5. Safe on a worker thread.
+static func data_fingerprint() -> String:
+	return (Tuning.data_hash + ":" + blueprint_hash).md5_text()
+
+
+## The hint for a numbered level or a daily (see LevelHints), or LevelHints.NONE when there is no
+## table, the table was made for another version or other data (checked on every call, so a test
+## that loads another tuning file never meets a stale hint), or it holds none for this level.
+## Safe on a worker thread.
+static func hint_for(kind: int, number: int) -> int:
+	var t := hints
+	if t == null or t.generator_version != Generator.GENERATOR_VERSION or t.fingerprint != data_fingerprint():
+		return LevelHints.NONE
+	return t.hint(kind, number)
 
 
 ## The index of a blueprint by id, or -1.
@@ -161,7 +220,8 @@ static func reload_fallback(dir: String = FALLBACK_DIR) -> bool:
 ## relaxed_fallback), each
 ## {"format": 1, "tier": t, "levels": [{"level": {...}, "solve": {...}}, ...]}, where solve
 ## holds fewest, states, novice_won, novice_taps, last_tray_use, peak_tray, trap, solution and
-## variation (see SolveResult). Each level carries its own tray. Replaces the
+## variation, and from version 8 one_ahead and digger when measured (see SolveResult). Each
+## level carries its own tray. Replaces the
 ## loaded fallback levels with the folder's. False if any file is broken (its problems go in
 ## errors, quietly); the good files still load.
 static func read_fallback(dir: String, errors: PackedStringArray) -> bool:
@@ -218,6 +278,9 @@ static func parse_fallback(text: String, errors: PackedStringArray) -> Array[Gen
 		r.last_tray_use = PlankData.read_int(s, "last_tray_use", 0, BoardGeometry.MAX_SCREWS, "solve", errors)
 		r.peak_tray = PlankData.read_int(s, "peak_tray", 0, LevelData.MAX_TRAY, "solve", errors)
 		r.trap = float(s.get("trap", 0.0)) if (s.get("trap") is float or s.get("trap") is int) else 0.0
+		# The test players' shares (version 8), -1 when not stored.
+		r.one_ahead = _share(s.get("one_ahead", -1.0))
+		r.digger = _share(s.get("digger", -1.0))
 		var solution: Variant = s.get("solution")
 		if solution is Array:
 			for v: Variant in solution:
@@ -235,6 +298,13 @@ static func parse_fallback(text: String, errors: PackedStringArray) -> Array[Gen
 		g.variation = str(s.get("variation", ""))
 		out.append(g)
 	return out
+
+
+## A stored share from 0 to 1, or -1.0 (not measured) for anything else.
+static func _share(v: Variant) -> float:
+	if (v is float or v is int) and float(v) >= 0.0 and float(v) <= 1.0:
+		return float(v)
+	return -1.0
 
 
 ## Which blueprints suit which tier, and the daily's pool. Deterministic: it depends only on

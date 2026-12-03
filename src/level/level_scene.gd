@@ -142,6 +142,8 @@ var _note_text := ""
 var _note_age := 0.0
 var _note_asked := false
 var _note_out := 0.0
+var _note_min := NOTE_MIN
+var _note_outline := true
 ## Per open position: when its last screw lands, when it is free for the next step, when the
 ## box that arrived finishes sliding in, and how many tray screws have jumped into it.
 var _pos_land_at := PackedFloat64Array()
@@ -244,13 +246,18 @@ func play_tray_closing() -> void:
 
 ## The shrink line (UX 3.2.2): `text` shows on a plaque in the helper bar's place, with a steady
 ## outline round the tray, once the board has settled. It stays at least 2.5 seconds, and goes at
-## the first action once it has shown that long, or at 6 seconds. It does not start the clock and
-## needs no tap. While it shows, the helper buttons are not there. Call it right after play();
-## the next play() removes it. Whether to show it is the app flow's and Save's to decide.
-func show_tray_note(text: String) -> void:
+## the first action once it has shown `min_seconds` (2.5 for the shrink line, 3.5 for a habit
+## line, UX 3.2.2a), or at 6 seconds. It does not start the clock and needs no tap. With `outline`
+## false the steady outline round the tray is left out (habit lines). While it shows, the helper
+## buttons are not there. Call it right after play(); the next play() removes it. When the tray
+## closing is playing, the line's short wait starts once the closing has ended. Whether to show
+## it is the app flow's and Save's to decide.
+func show_tray_note(text: String, min_seconds: float = NOTE_MIN, outline: bool = true) -> void:
 	if _state == null or _hud == null or _layout == null or text == "":
 		return
 	_note_text = text
+	_note_min = clampf(min_seconds, 0.0, NOTE_MAX)
+	_note_outline = outline
 	_note_age = 0.0
 	_note_asked = false
 	_note_out = 0.0
@@ -1767,12 +1774,17 @@ func _sync_note_frame() -> void:
 		return
 	var slots := _tray_screws.size()
 	if slots > 0:
-		_hud.set_note_frame(_layout.tray_frame(slots), _layout.tray_scale(slots))
+		if _note_outline:
+			_hud.set_note_frame(_layout.tray_frame(slots), _layout.tray_scale(slots))
+		else:
+			_hud.set_note_frame(Rect2(), 1.0)
 
 
 func _clear_note() -> void:
 	_note_phase = NOTE_NONE
 	_note_text = ""
+	_note_min = NOTE_MIN
+	_note_outline = true
 	_note_age = 0.0
 	_note_asked = false
 	_note_out = 0.0
@@ -1785,7 +1797,7 @@ func _clear_note() -> void:
 func _note_action() -> void:
 	if _note_phase == NOTE_NONE or _note_phase == NOTE_LEAVING:
 		return
-	if _note_phase == NOTE_SHOWING and _note_age >= NOTE_MIN:
+	if _note_phase == NOTE_SHOWING and _note_age >= _note_min:
 		_leave_note()
 	else:
 		_note_asked = true
@@ -1802,13 +1814,17 @@ func _leave_note() -> void:
 func _step_note(dt: float) -> void:
 	match _note_phase:
 		NOTE_PENDING:
+			if _swap_anim != null:
+				# The tray is still closing: the wait begins when it has ended.
+				_note_age = -NOTE_WAIT
+				return
 			_note_age += dt
 			if _note_age >= 0.0:
 				_note_phase = NOTE_SHOWING
 				_push_note(clampf(_note_age / NOTE_FADE, 0.0, 1.0))
 		NOTE_SHOWING:
 			_note_age += dt
-			if _note_age >= NOTE_MAX or (_note_asked and _note_age >= NOTE_MIN):
+			if _note_age >= NOTE_MAX or (_note_asked and _note_age >= _note_min):
 				_leave_note()
 			elif not _instant and _note_age < NOTE_FADE + dt:
 				_push_note(clampf(_note_age / NOTE_FADE, 0.0, 1.0))
@@ -2348,4 +2364,5 @@ func debug_snapshot() -> Dictionary:
 		"note_alpha": _hud.get_note_alpha(),
 		"note_rect": _hud.note_rect(),
 		"note_frame": _hud.get_note_frame(),
+		"note_outline": _hud.note_outline_shown(),
 	}

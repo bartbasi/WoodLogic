@@ -1,348 +1,362 @@
 {
-  "generator_version": 7,
+  "generator_version": 8,
   "levels": [
     {
       "fell_back": false,
-      "fingerprint": "target t1 p2 s50 T5 c101000011110 q0101 g51e074ab",
+      "fingerprint": "fish t1 p3 s65 T5 c023212210102323 q13202 g82093426",
       "key": "numbered:9",
-      "pressure": 0,
+      "pressure": -1,
       "tier": 1
     },
     {
       "fell_back": false,
-      "fingerprint": "flower t1 p2 s50 T5 c100111000011 q0101 gd0541f95",
+      "fingerprint": "bridge t1 p3 s65 T5 c211012012110333 q23101 g7ab3550e",
       "key": "numbered:10",
-      "pressure": 0,
+      "pressure": -1,
       "tier": 1
     },
     {
       "fell_back": false,
-      "fingerprint": "house t2 p2 s55 T5 c212101002122112 q20121 g69c35584",
+      "fingerprint": "owl t2 p5 s75 T5 c320103112000322202 q202013 g41a4cd81",
       "key": "numbered:11",
-      "pressure": 0,
+      "pressure": -1,
       "tier": 2
     },
     {
       "fell_back": false,
-      "fingerprint": "snowman t3 p2 s55 T4 c302100230123010 q30210 gfadfba3e",
+      "fingerprint": "tree t3 p4 s75 T4 c333012424034213130 q103423 g5c223aef",
       "key": "numbered:12",
-      "pressure": 0,
+      "pressure": -1,
       "tier": 3
     },
     {
       "fell_back": false,
-      "fingerprint": "fish t3 p2 s55 T4 c311223330331020 q10323 g82093426",
+      "fingerprint": "house t3 p4 s65 T4 c111120321003123 q23101 g1dcfd9c4",
       "key": "numbered:13",
-      "pressure": 0,
+      "pressure": -1,
       "tier": 3
     },
     {
       "fell_back": false,
-      "fingerprint": "owl t3 p2 s65 T4 c330131121301023312 q031231 gc283e8a5",
+      "fingerprint": "barn t3 p3 s85 T4 c222433341133003022214 q4120323 ged516439",
       "key": "numbered:14",
-      "pressure": 0,
+      "pressure": -1,
       "tier": 3
     },
     {
       "fell_back": false,
-      "fingerprint": "car t3 p2 s55 T4 c202100000120100 q01020 g03e90819",
+      "fingerprint": "pagoda t3 p3 s75 T4 c144132044312400234 q204341 g78a764fb",
       "key": "numbered:15",
-      "pressure": 0,
+      "pressure": -1,
       "tier": 3
     },
     {
       "fell_back": false,
-      "fingerprint": "tree t4 p3 s75 T4 c001332303310322001 q120303 g273422c3",
+      "fingerprint": "rings t4 p4 s95 T4 c223214100022242332142 q4023212 g8520ff48",
       "key": "numbered:16",
-      "pressure": 2,
+      "pressure": -1,
       "tier": 4
     },
     {
       "fell_back": false,
-      "fingerprint": "train t4 p3 s85 T4 c111101020023220201323 q2101023 g2dc9a140",
+      "fingerprint": "balloon t4 p3 s95 T4 c144142302321000003333 q4231030 g48a76337",
       "key": "numbered:17",
-      "pressure": 5,
+      "pressure": -1,
       "tier": 4
     },
     {
       "fell_back": false,
-      "fingerprint": "pagoda t4 p3 s75 T4 c022112010003302232 q202031 gc273e364",
+      "fingerprint": "train t4 p3 s95 T4 c331204300134003230124 q1234030 g12983e8c",
       "key": "numbered:18",
-      "pressure": 10,
+      "pressure": -1,
       "tier": 4
     },
     {
       "fell_back": false,
-      "fingerprint": "barn t4 p3 s85 T4 c113310322330021221312 q2303121 g96125414",
+      "fingerprint": "bridge t4 p4 s85 T4 c333104122001141142 q243101 g3b20f36a",
       "key": "numbered:19",
-      "pressure": 7,
+      "pressure": -1,
       "tier": 4
     },
     {
       "fell_back": false,
-      "fingerprint": "bridge t4 p3 s75 T4 c231202012321211013 q210213 g549bddc0",
+      "fingerprint": "tree t4 p4 s85 T4 c424014111310130232 q324101 gcf2eb28d",
       "key": "numbered:20",
-      "pressure": 8,
+      "pressure": -1,
       "tier": 4
     },
     {
       "fell_back": false,
-      "fingerprint": "rings t5 p4 s85 T3 c240341101044343322334 q0134324 gb80d5af4",
+      "fingerprint": "crane t5 p5 s85 T3 c410410021232311143 q141320 gd2156b2c",
       "key": "numbered:21",
-      "pressure": 4,
+      "pressure": -1,
       "tier": 5
     },
     {
       "fell_back": false,
-      "fingerprint": "butterfly t5 p3 s85 T3 c403241224342402102341 q4140232 g72f7f9c4",
+      "fingerprint": "bricks t5 p5 s110 T3 c333422444140110430200303 q40234310 g68dc7a32",
       "key": "numbered:22",
-      "pressure": 8,
+      "pressure": -1,
       "tier": 5
     },
     {
       "fell_back": false,
-      "fingerprint": "bricks t5 p3 s95 T3 c100404330103443124043232 q03204143 g68dc7a32",
+      "fingerprint": "weave t5 p4 s110 T3 c423134240402212024103040 q42420301 gf2790096",
       "key": "numbered:23",
-      "pressure": 2,
+      "pressure": -1,
       "tier": 5
     },
     {
       "fell_back": false,
-      "fingerprint": "crane t6 p3 s95 T3 c140212002110014314444330 q24143010 g209dec0d",
+      "fingerprint": "balloon t5 p3 s95 T3 c124022341000323120204 q0142032 gf6ae93f6",
       "key": "numbered:24",
-      "pressure": 4,
-      "tier": 6
+      "pressure": -1,
+      "tier": 5
     },
     {
       "fell_back": false,
-      "fingerprint": "weave t6 p3 s95 T3 c341314023411022430133414 q14130432 gf2790096",
+      "fingerprint": "butterfly t6 p5 s95 T3 c223130015044343352315 q3432015 g59303827",
       "key": "numbered:25",
-      "pressure": 9,
+      "pressure": -1,
       "tier": 6
     },
     {
       "fell_back": false,
-      "fingerprint": "balloon t5 p3 s85 T3 c314131211114000114232 q0141312 g742ef0f6",
+      "fingerprint": "pagoda t5 p4 s85 T3 c330320013342231414 q142303 gbd89792c",
       "key": "numbered:26",
-      "pressure": 5,
+      "pressure": -1,
       "tier": 5
     },
     {
       "fell_back": false,
-      "fingerprint": "barn t5 p3 s85 T3 c220223344014214414203 q3404212 g96125414",
+      "fingerprint": "owl t5 p5 s85 T3 c443341124312200440 q401423 g09a582cd",
       "key": "numbered:27",
-      "pressure": 6,
+      "pressure": -1,
       "tier": 5
     },
     {
       "fell_back": false,
-      "fingerprint": "rings t5 p3 s85 T3 c403020013044222012213 q0301242 gb60108fb",
+      "fingerprint": "rings t5 p5 s95 T3 c434210341032301200033 q0103432 g511b3f17",
       "key": "numbered:28",
-      "pressure": 6,
+      "pressure": -1,
       "tier": 5
     },
     {
       "fell_back": false,
-      "fingerprint": "ladybug t6 p5 s105 T3 c112410441044020321340130000 q020141430 g4a7733c0",
+      "fingerprint": "bridge t5 p4 s85 T3 c203100231042040134 q342010 g49f26bae",
       "key": "numbered:29",
-      "pressure": 4,
-      "tier": 6
+      "pressure": -1,
+      "tier": 5
     },
     {
       "fell_back": false,
-      "fingerprint": "steamboat t6 p3 s105 T3 c041442024330042020213444124 q302041424 gf93af2b6",
+      "fingerprint": "ladybug t6 p5 s110 T3 c120301024243132323234333 q23430123 g45167335",
       "key": "numbered:30",
-      "pressure": 6,
+      "pressure": -1,
       "tier": 6
     },
     {
       "fell_back": false,
-      "fingerprint": "crane t5 p2 s95 T3 c140314023242411131042242 q34042121 gc7ecd99b",
+      "fingerprint": "tree t5 p3 s85 T3 c111423414002031132 q021431 ga59d735f",
       "key": "numbered:31",
-      "pressure": 4,
+      "pressure": -1,
       "tier": 5
     },
     {
       "fell_back": false,
-      "fingerprint": "train t5 p2 s85 T3 c404432100133144004202 q3404102 g467a00fb",
+      "fingerprint": "castle t6 p4 s110 T3 c121414000111031011322430 q13142010 g7bd85fdc",
       "key": "numbered:32",
-      "pressure": 9,
-      "tier": 5
+      "pressure": -1,
+      "tier": 6
     },
     {
       "fell_back": false,
-      "fingerprint": "bricks t5 p2 s95 T3 c111233000303230200001113 q10303021 gffaea71a",
+      "fingerprint": "robot t6 p3 s120 T3 c430535343122403113524242024 q424213503 gcb937e84",
       "key": "numbered:33",
-      "pressure": 3,
-      "tier": 5
+      "pressure": -1,
+      "tier": 6
     },
     {
       "fell_back": false,
-      "fingerprint": "crates t6 p2 s95 T3 c320013440424342443131443 q34032414 g234a8760",
+      "fingerprint": "crates t6 p3 s120 T3 c341403454204315450513332525 q104543532 ga453579e",
       "key": "numbered:34",
-      "pressure": 7,
+      "pressure": -1,
       "tier": 6
     },
     {
       "fell_back": false,
-      "fingerprint": "robot t6 p3 s105 T3 c204200020240214434214132232 q213202404 gf8162954",
+      "fingerprint": "ziggurat t7 p3 s145 T3 c122333042554254414545502210111 q2351514042 g128e7e81",
       "key": "numbered:35",
-      "pressure": 9,
-      "tier": 6
+      "pressure": -1,
+      "tier": 7
     },
     {
       "fell_back": false,
-      "fingerprint": "balloon t5 p2 s85 T3 c321330210320030103000 q1030302 g742ef0f6",
+      "fingerprint": "crane t5 p3 s85 T3 c100423022432312142 q403212 gdd0d9810",
       "key": "numbered:36",
-      "pressure": 3,
+      "pressure": -1,
       "tier": 5
     },
     {
       "fell_back": false,
-      "fingerprint": "weave t5 p3 s95 T3 c234211130210414143041114 q32014141 g0c3b4123",
+      "fingerprint": "steamboat t6 p3 s120 T3 c030042233432234133222311223 q014323232 g123c40d5",
       "key": "numbered:37",
-      "pressure": 2,
-      "tier": 5
+      "pressure": -1,
+      "tier": 6
     },
     {
       "fell_back": false,
-      "fingerprint": "butterfly t5 p2 s95 T3 c401342422322144104223220 q24143202 g71c188ff",
+      "fingerprint": "bricks t6 p5 s110 T3 c455533114053503513322420 q32105435 g68dc7a32",
       "key": "numbered:38",
-      "pressure": 3,
-      "tier": 5
+      "pressure": -1,
+      "tier": 6
     },
     {
       "fell_back": false,
-      "fingerprint": "castle t6 p2 s105 T3 c033330000431113101104400222 q140130230 g3d2dc9c5",
+      "fingerprint": "balloon t6 p5 s95 T3 c514132325014510112043 q1513204 g591f0daf",
       "key": "numbered:39",
-      "pressure": 3,
+      "pressure": -1,
       "tier": 6
     },
     {
       "fell_back": false,
-      "fingerprint": "crates t6 p2 s105 T3 c202440043131111040222241403 q402402131 g99278b0e",
+      "fingerprint": "skyline t7 p3 s145 T3 c635036203022462112112143355431 q3201251634 gefcb722a",
       "key": "numbered:40",
-      "pressure": 2,
-      "tier": 6
+      "pressure": -1,
+      "tier": 7
     },
     {
       "fell_back": false,
-      "fingerprint": "ziggurat t8 p3 s130 T3 c114044603262011211360502032255 q3121605204 g457e1d10",
+      "fingerprint": "ship-wheel t8 p4 s160 T3 c506016556150255053451343402445024 q53525140640 g3ac9a19f",
       "key": "numbered:50",
-      "pressure": 4,
+      "pressure": -1,
       "tier": 8
     },
     {
       "fell_back": false,
-      "fingerprint": "steamboat t7 p4 s120 T3 c133333130115520542041413233 q151324303 gcf8082d9",
+      "fingerprint": "castle t7 p4 s135 T3 c514560352422525206013315264 q234650125 g1e25d49f",
       "key": "numbered:52",
-      "pressure": 6,
+      "pressure": -1,
       "tier": 7
     },
     {
       "fell_back": false,
-      "fingerprint": "skyline t8 p3 s130 T3 c343354354511450455525013220543 q4154523053 gf965e67d",
+      "fingerprint": "crates t7 p3 s135 T3 c562012564053450511632045003 q013452056 g0f6e0518",
       "key": "numbered:54",
-      "pressure": 8,
-      "tier": 8
-    },
-    {
-      "fell_back": true,
-      "fingerprint": "falling-blocks t8 p3 s145 T3 c612631454016323141222354310402534 q14641320532 g331ec9c7",
-      "key": "numbered:69",
-      "pressure": -1,
-      "tier": 8
-    },
-    {
-      "fell_back": true,
-      "fingerprint": "steamboat t7 p4 s120 T3 c121412325550042054322551131 q505321421 g5ddea093",
-      "key": "numbered:76",
       "pressure": -1,
       "tier": 7
     },
     {
       "fell_back": false,
-      "fingerprint": "tiles t9 p3 s175 T3 c611150203420463134136032225222503012 q653013120242 gb1afd70e",
+      "fingerprint": "steamboat t7 p4 s135 T3 c420300055461212403622621305 q213506042 g56f8f206",
       "key": "numbered:101",
-      "pressure": 6,
+      "pressure": -1,
+      "tier": 7
+    },
+    {
+      "fell_back": false,
+      "fingerprint": "castle t9 p4 s145 T3 c664400221151534113003105602 q032605141 g429c6fce",
+      "key": "numbered:104",
+      "pressure": -1,
       "tier": 9
     },
     {
       "fell_back": false,
-      "fingerprint": "catface t10 p3 s160 T3 c302115362565664245135356340563505 q31340526565 g4fd96be3",
-      "key": "numbered:104",
-      "pressure": 8,
-      "tier": 10
-    },
-    {
-      "fell_back": false,
-      "fingerprint": "bookshelf t10 p3 s160 T3 c412241222676353205054736330743414 q30762514243 ga0716c51",
+      "fingerprint": "tiles t10 p4 s190 T3 c300167476412602444575535246464365541 q146542746530 g0df1bec3",
       "key": "numbered:155",
-      "pressure": 8,
+      "pressure": -1,
       "tier": 10
     },
     {
       "fell_back": false,
-      "fingerprint": "steamboat t6 p2 s105 T3 c422214100034324042014033323 q134342020 gb6088011",
+      "fingerprint": "bricks t5 p3 s95 T3 c114120222410243233110 q2310412 g2737689a",
       "key": "daily:20261019",
-      "pressure": 5,
-      "tier": 6
+      "pressure": -1,
+      "tier": 5
     },
     {
       "fell_back": false,
-      "fingerprint": "crane t6 p2 s95 T3 c420241430442313441334034 q02143434 gc7ecd99b",
+      "fingerprint": "pagoda t5 p3 s85 T3 c103432312133002434 q420313 g3184f899",
       "key": "daily:20261020",
-      "pressure": 5,
-      "tier": 6
+      "pressure": -1,
+      "tier": 5
     },
     {
       "fell_back": false,
-      "fingerprint": "weave t6 p2 s95 T3 c033221024010442342404102 q12423040 gf2790096",
+      "fingerprint": "crane t5 p3 s110 T3 c043230232031202021441033 q24201303 g61c5d525",
       "key": "daily:20270101",
-      "pressure": 5,
-      "tier": 6
+      "pressure": -1,
+      "tier": 5
     },
     {
       "fell_back": false,
-      "fingerprint": "snowman t2 p0 s55 T5 c120100200121101 q21010 g6bf40051",
+      "fingerprint": "owl t1 p1 s75 T5 c203223011302133223 q232130 ga57d9370",
       "key": "relaxed:easy:0",
-      "pressure": 0,
-      "tier": 2
+      "pressure": -1,
+      "tier": 1
     },
     {
       "fell_back": false,
-      "fingerprint": "lighthouse t3 p0 s65 T5 c222202011021121122 q212102 g3c1fa0c8",
+      "fingerprint": "pagoda t3 p1 s75 T5 c111123012031420434 q401231 gd3820ded",
       "key": "relaxed:easy:1",
-      "pressure": 0,
+      "pressure": -1,
       "tier": 3
     },
     {
       "fell_back": false,
-      "fingerprint": "weave t6 p1 s95 T5 c344134404142304444402241 q41434240 g0c3b4123",
+      "fingerprint": "owl t5 p2 s85 T5 c230311424303243301 q301342 gc283e8a5",
       "key": "relaxed:medium:0",
-      "pressure": 3,
-      "tier": 6
+      "pressure": -1,
+      "tier": 5
     },
     {
       "fell_back": false,
-      "fingerprint": "owl t4 p1 s75 T5 c233300113220001330 q230301 ga57d9370",
+      "fingerprint": "tree t4 p1 s85 T5 c302223211220301333 q202313 gcbc1bfc9",
       "key": "relaxed:medium:1",
-      "pressure": 5,
+      "pressure": -1,
       "tier": 4
     },
     {
       "fell_back": false,
-      "fingerprint": "steamboat t7 p2 s120 T5 c223525221314453051545110012 q105145232 g123c40d5",
+      "fingerprint": "crates t8 p2 s135 T5 c231504232440331562256361320 q602532431 g99278b0e",
       "key": "relaxed:hard:0",
-      "pressure": 8,
+      "pressure": -1,
+      "tier": 8
+    },
+    {
+      "fell_back": false,
+      "fingerprint": "castle t7 p3 s135 T5 c335331412210626530364400005 q042313056 g3d2dc9c5",
+      "key": "relaxed:hard:1",
+      "pressure": -1,
       "tier": 7
     },
     {
       "fell_back": true,
-      "fingerprint": "skyline t8 p2 s130 T5 c402344355011626424541236522505 q4154265023 gdafc6746",
-      "key": "relaxed:hard:1",
+      "fingerprint": "ziggurat t7 p4 s120 T3 c320400314240322215050215 q14050232 g2eaefd1f",
+      "key": "stored:numbered:52",
       "pressure": -1,
-      "tier": 8
+      "tier": 7
+    },
+    {
+      "fell_back": true,
+      "fingerprint": "castle t9 p4 s145 T3 c042112223625046000043356512 q536402012 g73508754",
+      "key": "stored:numbered:104",
+      "pressure": -1,
+      "tier": 9
+    },
+    {
+      "fell_back": true,
+      "fingerprint": "crane t5 p3 s110 T3 c133244133004110243114243 q32130414 g07104d43",
+      "key": "stored:daily:20270101",
+      "pressure": -1,
+      "tier": 5
+    },
+    {
+      "fell_back": true,
+      "fingerprint": "ziggurat t7 p2 s120 T5 c335553116306120063242344 q15024363 g990e6e91",
+      "key": "stored:relaxed:hard:1",
+      "pressure": -1,
+      "tier": 7
     }
   ]
 }

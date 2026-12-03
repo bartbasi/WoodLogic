@@ -30,16 +30,17 @@ func test_seeds_pinned_values() -> void:
 	check_eq(Seeds.mix(0, 0), _mix_reference(0, 0), "mix(0, 0) matches the reference steps")
 	check_eq(Seeds.mix(123456789, 987654321), _mix_reference(123456789, 987654321), "mix matches the reference steps")
 	check_eq(Seeds.numbered(9), Seeds.mix(Seeds.mix(Seeds.mix(Seeds.NUMBERED, Generator.GENERATOR_VERSION), 9), 0), "numbered(9) is built from mix")
-	# Values worked out separately (a Python copy of the hash) for GENERATOR_VERSION 7. (The
+	# Values worked out separately (a Python copy of the hash) for GENERATOR_VERSION 8. (The
 	# same copy gives the pins this test held before: 4234036603, 1203915924, 1879349264 and
 	# 2682991825 for version 3; 2964654434, 515664493, 366284331 and 2638488513 for 4;
-	# 3734918167, 2009240434, 2977863998 and 2132706817 for 5; and 3743490928, 3173997372,
-	# 4146691760 and 2899422311 for 6.)
-	check_eq(Generator.GENERATOR_VERSION, 7, "these pins are for version 7 (work them out again for a new version)")
-	check_eq(Seeds.numbered(9), 1294482222, "numbered(9)")
-	check_eq(Seeds.numbered(100), 4083875765, "numbered(100)")
-	check_eq(Seeds.daily(2026, 10, 19), 2455354887, "daily(2026, 10, 19)")
-	check_eq(Seeds.relaxed("easy", 7), 3269061233, "relaxed(easy, 7)")
+	# 3734918167, 2009240434, 2977863998 and 2132706817 for 5; 3743490928, 3173997372,
+	# 4146691760 and 2899422311 for 6; and 1294482222, 4083875765, 2455354887 and 3269061233
+	# for 7.)
+	check_eq(Generator.GENERATOR_VERSION, 8, "these pins are for version 8 (work them out again for a new version)")
+	check_eq(Seeds.numbered(9), 2597660129, "numbered(9)")
+	check_eq(Seeds.numbered(100), 925075534, "numbered(100)")
+	check_eq(Seeds.daily(2026, 10, 19), 547098423, "daily(2026, 10, 19)")
+	check_eq(Seeds.relaxed("easy", 7), 3564762728, "relaxed(easy, 7)")
 
 
 func test_day_number_counts_days_from_2000() -> void:

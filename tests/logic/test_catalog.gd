@@ -274,8 +274,8 @@ func test_a_stopped_make_hands_out_no_level() -> void:
 	check(g.stopped and g.level == null and g.solve == null and not g.fell_back and g.attempts == 0, "stopped at once, no level and no fallback")
 	var t := LevelCatalog.get_level(LevelData.NUMBERED, 3, "", stop)
 	check(t.stopped and t.level == null, "a tutorial level asked to stop comes back stopped too")
-	# A big search (level 129 with 7 slots and no safe move rule takes over 100000 states).
-	var level := Generator.with_tray(LevelCatalog.get_level(LevelData.NUMBERED, 129, "").level, 7)
+	# A big search (level 100 with 7 slots and no safe move rule takes over 100000 states).
+	var level := Generator.with_tray(LevelCatalog.get_level(LevelData.NUMBERED, 100, "").level, 7)
 	var full := Solver.search_only(level, 1000000, false)
 	var r := Solver.search_only(level, 1000000, false, -1, stop)
 	check(full.complete and not r.complete and r.states * 4 < full.states, "a search asked to stop ends early (%d of %d states)" % [r.states, full.states])

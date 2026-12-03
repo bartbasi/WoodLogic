@@ -7,8 +7,8 @@ tiers (section 6.1). Approved by Bart at Hard Stop 2, 19 October 2026 (section 0
 updates: the cover rule G8 and the soft step G9 (section 6.4), and covering added to eight
 blueprints plus three new ones, 43 in all (section 10). Bart's decisions of 21 October 2026
 (section 0) and Phase 4 updates: R35a and R36a (section 2.10), skyline and bookshelf retuned
-(section 10.2). Gate 2 and the Phase 5 tuning proposal, round 1 (sections 0 and 6.8). Each
-change says why.
+(section 10.2). Gate 2 and the Phase 5 tuning proposal, round 1 (sections 0 and 6.8). The
+Phase 8 proposal, the skill ladder, waiting for Bart (sections 0 and 6.9). Each change says why.
 
 Board sizes come from docs/UX.md (section 3.2.1). The layout counts are the brief's defaults
 and are unchanged. The data formats in section 9 are the ones docs/ARCHITECTURE.md section 3
@@ -36,12 +36,12 @@ open box, you are out of room. Retry is free and gives the same level.
 | Colors per level | 2 to 8 | |
 | Layers | 1 to 5 | |
 | Tutorial levels | 8 | one idea each, the brief's list |
-| Difficulty stops climbing | level 100 | Bart's schedule: from 100 on, no wrong move; the tiers cycle 9, 9, 9, 10, 10 |
+| Difficulty stops climbing | level 100 | Bart's schedule: from 100 on, no wrong move; the tiers cycle 9, 9, 9, 10, 10 (Phase 8: 7, 8, 8, 9, 10, section 6.9) |
 
-**Stars.** Cleared (always), Fast (within par time: 10 seconds plus 3.0 to 4.5 seconds per
-screw by difficulty), Clean (tray used no more than tray par, no helpers). Tray par is the
-solver's fewest tray uses plus slack: +2 on levels 9 to 30, +1 on 31 to 100 and on the daily,
-0 after that.
+**Stars.** Cleared (always), Fast (within par time: 10 seconds plus 3.5 to 5.0 seconds per
+screw by difficulty from Phase 8; 3.0 to 4.5 before), Clean (tray used no more than tray par, no
+helpers). Tray par is the solver's fewest tray uses plus slack: +2 on levels 9 to 30, +1 from 31
+on and on the daily (until Phase 8, 0 after level 100).
 
 **Helpers and economy.** Undo 3 stars, Extra slot 5, Screwdriver 8 (Bart, Phase 5). Two free of
 each when it first appears (Undo on level 8, Extra slot on 15, Screwdriver on 25), and a gift
@@ -54,8 +54,9 @@ levels. A careless player earns about 15, a helper every 3 to 4 levels.
 sawtooth: breather, three climbing steps, then a hard level on every fifth level (10, 15, 20,
 ...). From Phase 5 the tiers follow Bart's wrong move schedule: one tier after another from
 level 9 to 20, then tiers 5 and 6 to level 49, 7 and 8 to 99, and 9 and 10 from 100 (section
-6.8). The daily is tier 6 for everyone. Relaxed offers easy (tiers 1 to 3), medium (4 to 6) and
-hard (7 and 8), always with 5 tray slots.
+6.8). The daily is tier 6 for everyone (tier 5 from Phase 8). Relaxed offers easy (tiers 1 to 3), medium (4 to 6) and
+hard (7 and 8), always with 5 tray slots. Phase 8 (section 6.9, waiting for Bart) judges each tier by
+the skill it takes to win, measured by four test players.
 
 **Themes.** Unlocked by playing, never by stars: walnut at level 10, brass screws at 25, maple
 at 50, cherry at 100, ebony at 150, copper screws at a 3 day daily streak, black screws at 7.
@@ -150,6 +151,25 @@ above it's only 0 wrong moves."
 switching apps, folding, smoothness and the gift. Left open for later: the late-level softness
 (a level is tight in its opening and forgives more in its second half, section 6.8); the wave
 coloring experiment for it is parked in docs/LATER.md.
+
+**Players: too simple for too long** (Bart, 2 December 2026; the record is
+docs/playtests/feedback-2026-12.md): "Users complain the game is too simple for far too long.
+The first few screens are fine, they teach how to play, but it's not much of a logic puzzle after
+that. For many of the puzzles random tapping wins more often than not. We need to make this
+better so the difficulty is logical and escalates." Measured on version 7: random tapping wins
+nearly every level to 15 and over half of 21 to 49, and difficulty jumps around inside each
+range.
+
+**Phase 8 proposal, waiting for Bart** (the lead, 3 December 2026; section 6.9): the skill
+ladder. Each tier becomes a rung, the thing a player must be able to do to win it, checked by
+four test players with win share bands (G11). A new coloring, waves, plants moments where nothing
+fits and only the right screws dug out will do, spread through the level. Tray sizes 5, 4 and 3
+stay. After my review (docs/reviews/fun-4.md) the lead took all six number changes I asked for:
+floors on the digger bands of tiers 8 and 9, the cycle 7, 8, 8, 9, 10 from level 100, the Daily
+at tier 5, par time 0.5 s a screw longer, and tray par slack +1 from level 31 on with no 0 step.
+Generator version 8 is built on those numbers (data/tuning.json), with a hints table that lets
+every level up to 3000 be made in the time of one attempt (6.9.10). The whole of Phase 8 waits
+for Bart's approval; sections 6.1, 6.3 and 9.4 keep the version 7 values marked "until Phase 8".
 
 ## 1. Board, units and geometry
 
@@ -389,12 +409,12 @@ These use the shipped blueprints in data/blueprints/.
 | Previewed boxes | 2 | enough to plan two closes ahead; UX's row fits exactly 2. Boxes after those stay hidden, and tray par is computed on the full queue; Retry gives the same level, so a second try is fully informed. Revisit at Gate 1. |
 | Tray slots | 5 in the tutorial, levels 9 to 11 and Relaxed; 4 in levels 12 to 20; 3 from level 21 and in the Daily | Bart's wrong move schedule (Gate 2): with 5 slots everywhere a player could make 3 or more needless tray taps and still win at level 40. A smaller tray is the direct lever: the wrong moves a level forgives are its tray minus its least peak (section 6.8). |
 | Tutorial levels | 8 | one per idea in the brief's list; UX already wrote a line for each |
-| Tray par slack | +2 levels 9 to 30, +1 levels 31 to 100 and the daily, 0 from 101; tutorial levels set their own | new players learn the tray before we ask for neat solves; later the Clean star means best play |
-| Par time | 10 s plus 3.0 s per screw (Easy tiers), 3.5 (Medium), 4.0 (Hard), 4.5 (Expert), rounded up to 5 s | harder levels need more thinking per tap; a mid level of 24 screws gets 1:35. Tuned from playtests and bots at Gate 2. |
+| Tray par slack | +2 levels 9 to 30, +1 from level 31 on and the daily (until Phase 8, 0 from 101); tutorial levels set their own | new players learn the tray before we ask for neat solves; from Phase 8 the tray and the bands already squeeze, so the Clean star doesn't take a second cut |
+| Par time | 10 s plus 3.5 s per screw (Easy tiers), 4.0 (Medium), 4.5 (Hard), 5.0 (Expert), rounded up to 5 s (until Phase 8: 3.0, 3.5, 4.0, 4.5) | harder levels need more thinking per tap, and from Phase 8 the waves put that thinking mid level, where the clock runs; a mid level of 24 screws gets 1:50 |
 | Timer start | the first action (tap or helper), not when the board appears | reading the board is free; looking first is the skill we want to reward |
-| Daily band | tier 6, tray slack +1, Medium par time | "medium hard": a good puzzle for most players, and the same for everyone |
+| Daily band | tier 5 (tier 6 until Phase 8), tray slack +1, Medium par time | a good puzzle for most players, and the same for everyone; tier 5 is winnable with a retry by a player fresh from the tutorial (6.9.6) |
 | Relaxed bands | easy tiers 1 to 3, medium 4 to 6, hard 7 to 8 | Relaxed is for unwinding, so it stops below Expert |
-| Where difficulty stops climbing | level 151 | about four hours of play; after that variety comes from blueprints. Tune at Gate 2. |
+| Where difficulty stops climbing | level 100 (151 until Phase 5, section 6.8) | after that variety comes from blueprints; Phase 8 keeps 100 (6.9.4) |
 | Extra slot per attempt | once | keeps the tray at most one slot above the level's own (UX layout) and keeps it a rescue, not a habit; on a 3 slot tray it is exactly one more wrong move |
 | Two open boxes of one color | allowed; the fuller box fills first | simple and kind; the generator avoids it at the start (G6) |
 | Tray gaps | stay where they are | the tray never rearranges itself, so the player's memory of it holds |
@@ -415,8 +435,8 @@ These use the shipped blueprints in data/blueprints/.
   in milliseconds against the par in whole seconds.
 - **S7. Tray par** is the fewest tray uses the solver found plus the slack in section 3.
 - **S8. Par time** is 5 x ceil((10 + k x screws) / 5) seconds with k from section 3. Examples:
-  18 screws on tier 4 gives 10 + 63 = 73, so 75 s; 30 screws on tier 7 gives 130 s; 36 screws
-  on tier 10 gives 172, so 175 s.
+  18 screws on tier 4 gives 10 + 72 = 82, so 85 s; 30 screws on tier 7 gives 10 + 135 = 145 s;
+  36 screws on tier 10 gives 190 s. (Until Phase 8: 75, 130 and 175 s.)
 - **S9. What shows when.** The timer, the speed and clean pips and the star bank appear from
   level 4 (UX's suggestion). Levels 1 to 3 still award stars, with generous par from their data.
   The pips stay; Gate 1 checks that they do not feel like pressure.
@@ -445,7 +465,7 @@ These use the shipped blueprints in data/blueprints/.
   level the Undo and Extra slot badges count up from the old counts to the new ones, one soft
   tick per step.
 - The worked economy below is the Phase 1 estimate at the old prices. Section 6.8 has the
-  Phase 5 estimate with the tray schedule and the new prices.
+  Phase 5 estimate with the tray schedule and the new prices, and 6.9.7 the Phase 8 one.
 
 **Worked economy.** Assumed rates for a player who plays reasonably well (a guess to be
 checked against bot data and Gate 2), with an assumed buying mix of 2 Undo : 1 Extra slot :
@@ -475,6 +495,25 @@ Arithmetic, first row: 1 + 0.8 + 0.7 = 2.5 stars per level, 25 per ten; 25 / 4 =
 
 ### 6.1 Tiers
 
+**From Phase 8 (generator version 8, waiting for Bart; section 6.9).** Every tier takes 1 to 5
+layers, the novice policy is "either" (not checked), and covered at start is 0 to 100 percent
+(reported only). Each tier's bands for the test players are in 6.9.2, its waves in 6.9.3.
+
+| Tier | Group | Screws | Colors | Fewest tray uses (solver) | Tray | Least peak | Skip | Boards dealt |
+|-|-|-|-|-|-|-|-|-|
+| 1 | Easy | 15 to 18 | 3 to 4 | 0 to 2 | 5 | 0 | lighthouse, rocket, sailboat, snowman | 8 |
+| 2 | Easy | 15 to 18 | 4 | 0 to 3 | 5 | 0 | pagoda, rocket, snowman | 9 |
+| 3 | Easy | 15 to 21 | 4 to 5 | 1 to 3 | 4 | 1 | lighthouse, rocket, snowman | 11 |
+| 4 | Medium | 18 to 21 | 4 to 5 | 1 to 4 | 4 | 1 | lighthouse, rocket | 8 |
+| 5 | Medium | 18 to 24 | 5 | 1 to 4 | 3 | 1 | barn, butterfly, lighthouse, rocket, train | 9 |
+| 6 | Medium | 21 to 27 | 5 to 6 | 2 to 5 | 3 | 2 | barn, rings, train | 8 |
+| 7 | Hard | 24 to 30 | 6 to 7 | 2 to 6 | 3 | 2 | butterfly, crane, dominoes | 8 |
+| 8 | Hard | 27 to 33 | 6 to 7 | 2 to 6 | 3 | 2 | dominoes, falling-blocks, jellyfish, skyline, ziggurat | 10 |
+| 9 | Expert | 27 to 36 | 7 to 8 | 3 to 7 | 3 | 3 | bookshelf, catface, dominoes, falling-blocks, ferris-wheel, skyline | 9 |
+| 10 | Expert | 30 to 36 | 7 to 8 | 3 to 7 | 3 | 3 | catface, dominoes | 9 |
+
+**Until Phase 8** (generator version 7):
+
 | Tier | Group | Screws | Colors | Layers in use | Fewest tray uses (solver) | Novice policy (6.4) | Covered at start (reported, not a rule) |
 |-|-|-|-|-|-|-|-|
 | 1 | Easy | 9 to 12 | 2 to 3 | 1 to 2 | 0 | must win | 0 to 20 percent |
@@ -489,7 +528,8 @@ Arithmetic, first row: 1 + 0.8 + 0.7 = 2.5 stars per level, 25 per ten; 25 / 4 =
 | 10 | Expert | 33 to 36 | 7 to 8 | 4 to 5 | 3 to 5 | must lose | 25 to 60 |
 
 Each tier also has a tray size and a least peak (Bart's wrong move schedule, section 6.8): tiers
-1 and 2: 5 slots, peak 0; 3: 4, 0; 4: 4, 1; 5 and 6: 3, 1; 7 and 8: 3, 2; 9 and 10: 3, 3.
+1 and 2: 5 slots, peak 0; 3: 4, 0; 4: 4, 1; 5 and 6: 3, 1; 7 and 8: 3, 2; 9 and 10: 3, 3 (until
+Phase 8; the Phase 8 table above changes tier 3 to peak 1 and tier 6 to peak 2).
 
 Colors never exceed screws / 3. "Tray pressure" is the fewest tray uses column together with
 the novice policy column: a careless order must be able to fail from tier 7 up. The same numbers
@@ -522,6 +562,21 @@ are in data/tuning.json (section 9.4).
   state (section 1.3). Blueprint rules B5 to B12 keep covering easy to read.
 
 ### 6.3 The sawtooth
+
+**From Phase 8 (section 6.9.4)** the tiers are listed by range, in the `ranges` form of
+`sawtooth` in data/tuning.json: [first level, tiers] entries. An entry of five tiers cycles by
+(N - 1) mod 5 (breather, three climbs, the hard level on every fifth); any other entry lists its
+levels one by one.
+
+| Levels | 9, 10 | 11 | 12 to 15 | 16 to 20 | 21 to 30 | 31 to 49 | 50 to 74 | 75 to 99 | 100 on |
+|-|-|-|-|-|-|-|-|-|-|
+| tiers | 1 | 2 | 3 | 4 | 5, 5, 5, 5, 6 | 5, 6, 6, 6, 7 | 6, 7, 7, 7, 8 | 7, 8, 8, 8, 9 | 7, 8, 8, 9, 10 |
+
+So the hard levels climb 6 (25, 30), 7 (35 to 45), 8 (50 to 70), 9 (75 to 95) and 10 (from 100),
+and difficulty stops climbing at level 100. From 100 each five levels are a breather (tier 7), two
+climbs (8), a hard level (9) and a very hard one (10); the lead's first draft had 8, 9, 9, 10, 10
+(fun-4 point 1). Everything below, to the end of 6.3, is **until Phase
+8**.
 
 tier(N) = clamp(base(N) + step(N mod 5), 1, 10), for numbered levels N from 9 (1 to 8 are the
 tutorial).
@@ -559,9 +614,9 @@ Until Phase 5 the steps were -2, -1, 0, +1, +2 and the bases 2 (levels 9 to 20),
 (36 to 55), 5 (56 to 80), 6 (81 to 110), 7 (111 to 150) and 8 (151 on), with a breather four
 tiers below each hard level and the climb ending at level 151.
 
-Mid game levels (tiers 5 and 6, 21 to 27 screws) at 3.5 seconds a screw (Medium) take about 85
-to 105 seconds (21 x 3.5 + 10 = 83.5, so 85; 27 x 3.5 + 10 = 104.5, so 105): inside the
-checklist's 1 to 3 minutes.
+Mid game levels (from Phase 8 tiers 5 and 6, 18 to 27 screws) at 4.0 seconds a screw (Medium)
+get 85 to 120 seconds of par (18 x 4.0 + 10 = 82, so 85; 27 x 4.0 + 10 = 118, so 120): inside the
+checklist's 1 to 3 minutes. (Until Phase 8, 21 to 27 screws at 3.5 s: 85 to 105 seconds.)
 
 ### 6.4 Generator acceptance rules
 
@@ -590,6 +645,10 @@ A variation is shown only if all of these hold. Otherwise the generator tries th
 - **G10. The least peak** (Bart's wrong move schedule, Phase 5). On a tier whose least peak P is 2
   or more, a coloring is kept only if no solution exists with a tray of P - 1 slots. See section
   6.8.
+- **G11. The skill ladder** (Phase 8). On a tier with bands, the test players' win shares must
+  be inside the tier's bands. On such a tier G4 and G9a are reported, not required. See section
+  6.9. From Phase 8 numbered levels and dailies are made from the hints table (6.9.10), so the
+  fallbacks and generation times measured in 6.4.1 and 6.8 apply only past its end.
 
 **Novice policy** (a cheap stand in for a careless player, deterministic): at every step, if
 some free screw fits an open box, tap the topmost such screw (smallest y, then smallest x);
@@ -731,17 +790,17 @@ is the main thing to prove at Hard Stop 2.
 
 ### 6.6 Daily and Relaxed
 
-- **Daily:** tier 6 every day (3 tray slots, least peak 1, section 6.8), tray slack +1, par k =
-  3.5. Opens after level 8. Built from the
-  local date and the generator version. Stars as for any level; replays add only above best.
+- **Daily:** tier 6 every day (3 tray slots, least peak 1, section 6.8; from Phase 8 tier 5,
+  see 6.9.6), tray slack +1, Medium par time (k = 3.5, 4.0 from Phase 8). Opens after level 8.
+  Built from the local date and the generator version (from Phase 8 with the day's hint, 6.9.10). Stars as for any level; replays add only above best.
   **Streak:** solving the daily of date D adds one if the last counted daily was D minus 1,
   otherwise the streak becomes 1. A daily counts only if its date is later than the last
   counted date, so moving the clock back gains nothing. The daily keeps the date it was started
   on (UX 4.3).
 - **Relaxed:** opens after level 8. Its own seed stream. Easy picks a tier from 1 to 3, medium
-  from 4 to 6, hard from 7 to 8, by seed, and applies G1 to G10. Every Relaxed level has 5 tray
-slots (`relaxed_tray`) and its tier's least peak, so it stays calm. No stars, no clock. Undo is free
-  and unlimited. When R23 would make the level lost, it is not lost: the stuck sheet offers a
+  from 4 to 6, hard from 7 to 8, by seed, and applies G1 to G10 (from Phase 8: 6.9.6). Every
+  Relaxed level has 5 tray slots (`relaxed_tray`) and its tier's least peak, so it stays calm.
+  No stars, no clock. Undo is free and unlimited. When R23 would make the level lost, it is not lost: the stuck sheet offers a
   free Undo (UX 3.5). Relaxed does not move the level count or the stats beyond "helpers used".
 
 ### 6.7 Band names for Stats
@@ -793,7 +852,8 @@ peak are tier properties (data/tuning.json: each tier's `"tray"` and `"peak"`).
   rule G8 (Hard Stop 2, 2k + 1 covered screws for k tray uses) stays as it is: with least peaks of
   0 to 3 it asks for 0 to 7 covered screws, which today's boards have.
 - Tray par slack is unchanged (+2 to level 30, +1 to 100 and on the Daily, 0 after): the tray
-  already does the squeezing, and the Clean star should not take a second cut.
+  already does the squeezing, and the Clean star should not take a second cut. (From Phase 8 the
+  0 step is gone: +1 from level 31 on, 6.9.7.)
 
 **G10, the least peak** (generator, level-engine-dev). For a tier with least peak P of 2 or more,
 a coloring is kept only if no solution exists with a tray of P - 1 slots (one more search on a
@@ -884,6 +944,247 @@ so it is measured before anything ships.
 **Data changes** (in data/tuning.json with generator version 6, commit 53011c0): each tier's
 `tray`, `peak` and `skip`, the `sawtooth` above, `relaxed_tray` 5, the prices and the `gifts`.
 No blueprint changes.
+
+### 6.9 Phase 8: the skill ladder (generator version 8, waiting for Bart)
+
+**Why.** Players said the game is too simple for too long (Bart, 2 December 2026, section 0).
+Measured on version 7 (docs/playtests/feedback-2026-12.md): random tapping wins nearly every
+level up to 15 and over half of 21 to 49, looking one tap ahead wins most levels to 49, and
+difficulty jumps around inside every range. G1 to G10 count tray uses and test one fixed
+novice; none of them measures what a player has to notice. Phase 8 (the lead's proposal of 3
+December 2026, with the changes of docs/reviews/fun-4.md) judges each level by the skill it
+takes to win. The numbers below are the ones in data/tuning.json.
+
+#### 6.9.1 The four test players
+
+Each plays the level from the start without helpers until it wins or R23 holds. "Fits" means
+the screw has an open box of its color with room (R12). Ties are broken at random.
+
+- **Random:** any free screw that has a destination (R12), at random.
+- **Careless:** a random free screw that fits, if there is one; otherwise a random free screw
+  to the tray.
+- **One ahead:** a random fitting screw if there is one; otherwise the tray tap after which the
+  most free screws fit (ties: the most screws newly free, then random).
+- **Digger:** a random fitting screw if there is one; otherwise the first tap of a shortest run
+  of tray taps after which some free screw fits, looking as far as the tray has room (ties: the
+  run with the most screws whose color is one of the two previewed boxes, then random).
+
+A player's **win share** is the share of its games it wins: 32 games for the careless player, 16
+each for one ahead and the digger, from a fixed seed, so every phone gets the same share. A
+player stops early once its band is out of reach.
+
+#### 6.9.2 G11 and the rungs
+
+**G11.** An attempt is kept for a tier only if each test player's win share is inside the
+tier's band (percent, both ends included; no band means not measured). Each tier is a rung:
+what a player must be able to do to win it.
+
+| Tier | Tray, least peak | Careless | One ahead | Digger | What the player must do |
+|-|-|-|-|-|-|
+| 1 | 5, 0 | 45 to 90 | 80 to 100 | | match colors; a wrong tray tap can now cost the level |
+| 2 | 5, 0 | 15 to 50 | 75 to 100 | | when nothing fits, pick the tray tap that frees a match |
+| 3 | 4, 1 | 5 to 35 | 70 to 100 | | the same, with less room for slips |
+| 4 | 4, 1 | 0 to 25 | 65 to 100 | | the same, with less room again |
+| 5 | 3, 1 | 0 to 10 | 25 to 80 | 70 to 100 | sometimes look two taps ahead |
+| 6 | 3, 2 | 0 to 10 | 0 to 35 | 60 to 100 | find the shortest way in |
+| 7 | 3, 2 | 0 to 10 | 0 to 15 | 25 to 90 | the shortest way in is not always right |
+| 8 | 3, 2 | 0 to 10 | 0 to 10 | 15 to 50 | plan the tray: which colors come back soon |
+| 9 | 3, 3 | 0 to 5 | 0 to 10 | 5 to 32 | the same, with no wrong move to spare; sometimes a match should wait |
+| 10 | 3, 3 | 0 to 5 | 0 to 5 | 0 to 13 | the same, harder |
+
+The floors on tiers 8 and 9 keep the top three rungs apart: without a floor, depth 3 waves land
+near 0 (prototype: a digger band of 20 to 60 kept levels with a mean of 0.40, one of 0 to 30 a
+mean of 0.03), and tiers 8 to 10 would all be the same wall (fun-4 point 1).
+
+Random tapping does worse than the careless player in practice (it also parks screws that would
+fit), so from level 11 it should win less than half the time and from level 21 almost never.
+That answers "random tapping wins" directly, and QA checks it (22g).
+
+**Measured in the prototype** (build/lead/gen2.gd, three levels per blueprint and rung, at most
+40 attempts; its rungs R1 to R8 are close to tiers 1, 2, 4, 5, 6, 7, 8 and 9 to 10, without the
+floors):
+
+| Rung | Accepted | Fewest tray uses | Peak | Careless | One ahead | Digger |
+|-|-|-|-|-|-|-|
+| R1 | 68% | 0.5 | 0.5 | 0.73 | 1.00 | |
+| R2 | 55% | 1.0 | 1.0 | 0.38 | 0.97 | |
+| R3 | 54% | 1.7 | 1.7 | 0.11 | 0.94 | |
+| R4 | 36% | 1.8 | 1.7 | 0.03 | 0.53 | 0.96 |
+| R5 | 47% | 2.5 | 2.4 | 0.00 | 0.11 | 0.96 |
+| R6 | 20% | 2.9 | 2.6 | 0.00 | 0.04 | 0.63 |
+| R7 | 17% | 2.8 | 2.6 | 0.01 | 0.01 | 0.40 |
+| R8 | 34% | 3.3 | 2.9 | 0.00 | 0.00 | 0.03 |
+
+#### 6.9.3 The waves coloring
+
+The generator colors a level by walking one way of taking every screw off the board, from the
+first tap to the last, and giving each screw its color as the walk takes it.
+
+- **Flow.** Most taps take a free screw and give it the color of an open box.
+- **A wave** is a planned moment when nothing on the board fits either open box. Its depth d (1
+  to 3) is how many screws must go to the tray before a match comes free. The walk picks a set
+  of d free screws, sends them to the tray (with colors of boxes still in the queue), and gives
+  the open boxes' colors only to what that set uncovers.
+- **A decoy** is every other free screw at that moment. It is barred from the open colors, and
+  so is every screw a shorter or a different dig would uncover, so a decoy sent to the tray
+  fills a slot and frees no match. Covered screws show their color through the wood, so the
+  right dig can be read off the board.
+- **When a wave fires.** A plan lists the depths, for example [2, 1]; each tier lists the plans
+  it may use (`waves`). Wave w of W may fire once 1 + w x n / W screws are taken (n screws), plus
+  a seeded delay of up to n / (4W) taps. On tiers 6 to 10 no wave fires before 3 screws are
+  taken, and a one wave plan waits until a third of the screws are taken. On tiers 1 to 5
+  (`"first_wave": 1`) the first wave may fire once one screw is taken: on boards of 15 to 24
+  screws with 4 or 5 tray slots a later first wave meets too few free screws to bite, and only
+  1 attempt in 60 to 300 landed in the bands (6.9.11). Once allowed, a wave waits for a moment
+  where a careless player would find the dig by luck at most a set chance (aimed so that the
+  whole level lands in the middle of the careless band), and fires at the latest before the next
+  wave's start.
+- **Far colors.** On tiers 8 to 10, half the attempts (`"far": 50`) give the dug screws the
+  colors of the latest boxes in the queue instead of the soonest, so they wait in the tray
+  longer.
+- **Solvable by construction.** The walk is itself a solution. The solver still proves every
+  level with a complete search (G3) and measures it, and anything outside the bands is turned
+  down. If a wave can't be built (nothing deep enough is covered), the walk goes on without it;
+  if a barred screw must take an open color after all (a leak), that wave is looser than planned,
+  and the bands decide whether the level is kept.
+
+#### 6.9.4 The schedule, and what a player feels
+
+The tiers by level are in 6.3. Wrong moves forgiven at the tightest moment are the tray minus
+the least peak (6.8).
+
+| Levels | Tiers | Tray | Wrong moves | What the player feels |
+|-|-|-|-|-|
+| 9, 10 | 1 | 5 | 5 | matching wins most of the time, but a careless tray tap can now lose |
+| 11 | 2 | 5 | 5 | the first level where you must choose which screw to park |
+| 12 to 15 | 3 | 4 | 3 | the same choice with one slot fewer |
+| 16 to 20 | 4 | 4 | 3 | careless play loses most levels; choosing well wins |
+| 21 to 30 | 5, 5, 5, 5, 6 | 3 | 2, then 1 on 25 and 30 | a match can be two screws deep; count before you dig |
+| 31 to 49 | 5, 6, 6, 6, 7 | 3 | 2 or 1 | most levels want the shortest way in; every fifth punishes the obvious one |
+| 50 to 74 | 6, 7, 7, 7, 8 | 3 | 1 | the obvious way is often wrong: what waits in the tray matters |
+| 75 to 99 | 7, 8, 8, 8, 9 | 3 | 1, then 0 on every fifth | every fifth level is an exact plan |
+| 100 on | 7, 8, 8, 9, 10 | 3 | 1 on three levels in five, 0 on the last two | a breather, two planning levels, then two exact plans |
+
+Against Bart's schedule of 22 October (2 wrong moves from 21, 1 from 50, 0 from 100) this is a
+sawtooth around his line: tiers 6 and 7 forgive 1 inside 21 to 49, tier 9 forgives 0 inside 75
+to 99, and from 100 three levels in five forgive 1. fun-4 point 9 gives the reasons and a middle
+way (8, 8, 9, 9, 10 from 100). Bart decides.
+
+#### 6.9.5 The other rules
+
+- **G3** stays, with the wider `tray_uses` ranges of 6.1.
+- **G4** (the novice result) and **G9a** (novice survival) are reported, not required, on a tier
+  with bands: the careless band does G4's job with a fairer player, and the waves spread the
+  squeeze through the level. G9b stays reported.
+- **G8** (the cover rule) stays: tiers 3 to 5 need 3 covered screws, 6 to 8 need 5, 9 and 10
+  need 7.
+- **G10** stays: on tiers 6 to 10 no solution may exist with a tray of least peak minus one.
+- **Tight endings (G11b), open.** Proposed in fun-4 point 2: from the start of the last wave the
+  careless player wins at most 50 percent (tiers 5 and 6) or one ahead at most 50 percent (7 to
+  10). Not built in version 8: every kept level keeps its walk and the tap where its last wave
+  fired, so the check can be added later (docs/LATER.md). Until then a level on tiers 1 to 5 can
+  be decided in its opening; plans of two or three waves still squeeze again later.
+
+#### 6.9.6 The Daily, Relaxed and the boards with nothing covered
+
+- **Daily:** an ordinary level of tier 5, with tray slack +1 and Medium par time; everything else
+  as 6.6. Tier 5 rather than 6 because the Daily opens after level 8: a player fresh from the
+  tutorial can win a tier 5 Daily with a retry, and tier 5 draws on 12 boards against 9.
+- **Relaxed:** colored with waves, but the bands are not checked: it is played on 5 slots, can't
+  be lost, and the waves only give it a few moments of thought.
+- **Boards with little or nothing covered.** A wave needs covered screws. Seven boards fit no
+  tier at all (heart, kite, mug, mushroom, signpost, flower, target: 9 or 12 screws); rocket and
+  snowman (one covered screw each) are skipped on tiers 1 and 2, the only tiers they fit; and
+  dominoes is skipped on every tier it fits (7 to 10). So no numbered level and no Daily deals
+  those ten. Lighthouse and sailboat (two covered screws each) are skipped on tier 1 but dealt on
+  tier 2 (in the profile they kept 2 and 13 of 300 attempts there), so among numbered levels they
+  can only be level 11. Relaxed easy draws every board from 9 screws up with no skip list, so all
+  the small boards live there; Relaxed hard honors the skip lists, so dominoes is out of the game
+  until it is deepened (docs/LATER.md).
+
+#### 6.9.7 Stars, par and helpers
+
+- **Par time** (S8): 10 s plus 3.5 (Easy), 4.0 (Medium), 4.5 (Hard) or 5.0 (Expert) seconds a
+  screw, 0.5 more than before: the waves put the thinking mid level, where the clock runs.
+- **Tray par slack** (S7): +2 on levels 9 to 30, +1 from 31 on (no 0 step at 101): the tray and
+  the bands already squeeze, so the Clean star doesn't take a second cut.
+- **Prices and gifts** stay (3, 5, 8; gifts at 50 and 100). Retry is free and Fast and Clean are
+  judged per attempt, so a win on a later try usually still earns them; helpers are what get
+  used more. Estimate (helper mix of section 5, average price 4.75):
+
+| Levels | Cleared | Fast | Clean | Stars a level | Per 10 levels | Helpers per 10 | One helper every |
+|-|-|-|-|-|-|-|-|
+| 9 to 20 | 1.00 | 0.75 | 0.65 | 2.40 | 24 | 5.1 | 2.0 levels |
+| 21 to 49 | 1.00 | 0.65 | 0.50 | 2.15 | 21.5 | 4.5 | 2.2 levels |
+| 50 to 99 | 1.00 | 0.55 | 0.45 | 2.00 | 20 | 4.2 | 2.4 levels |
+| 100 on | 1.00 | 0.50 | 0.40 | 1.90 | 19 | 4.0 | 2.5 levels |
+| a weaker player, 21 on | 1.00 | 0.35 | 0.20 | 1.55 | 15.5 | 3.3 | 3.1 levels |
+
+  The Phase 5 rule stays: if the retrying bot shows a weaker player buying fewer than one helper
+  per 5 levels, Undo goes to 2.
+
+#### 6.9.8 Teaching
+
+The tutorial (levels 1 to 8) is unchanged. Each new habit gets at most one short line, shown once
+at the start of the level where it is first needed, in the style of the shrink line (UX writes
+the words and places it). The ideas, by level: 9 (a level can now be lost: look first), 11
+(nothing fits: free a match), 12 (the shrink line as it is), 21 (a match can be two screws deep),
+25 (take the shortest way in), 35 (the shortest way is not always best), 50 (park screws whose
+boxes come next), 75 (sometimes a match should wait). fun-4 point 7 has examples.
+
+#### 6.9.9 Data
+
+In data/tuning.json each tier gains `careless`, `one_ahead` and `digger` (bands in percent,
+[low, high]), `waves` (a list of plans, each a list of depths), on tiers 8 to 10 `far` (the
+percent of attempts with far colors), and on tiers 1 to 5 `first_wave` (the screws taken before
+the first wave may fire, 1 to 30; without it, the rule of 6.9.3 for tiers 6 to 10). `novice` is
+`"either"`, `layers` [1, 5] and `covered_pct` [0, 100] on every tier. `sawtooth` uses `ranges`
+(6.3). No blueprint changes. The QA items are in section 12 (22d to 22j).
+
+#### 6.9.10 The hints table
+
+Only 1 to 5 percent of attempts land inside a tier's bands, so a phone sized search (40 attempts
+a level) fell back to a stored level on 63 percent of levels. But an attempt is a pure function
+of the level's seed and its number, so the search can be run once, offline, with a budget of a
+few thousand attempts per level, and the game ships one small number per level: which attempt is
+the first one kept.
+
+- **On the phone** the level makes that one attempt and judges it in full, every rule and the
+  complete solver search, before showing it. So every level is still solved and proved on the
+  phone, in the time of one attempt. If the hinted attempt is somehow not kept, the phone searches
+  as if there were no hint.
+- **Coverage:** numbered levels 9 to 3000 and several years of Dailies. Past the table the phone
+  searches with its own budget and falls back to stored levels as before.
+- **Tied to the data:** the table names the generator version and a fingerprint of the tuning
+  and the blueprints, and is ignored if either differs, so a changed number can never pair a
+  level with the wrong hint.
+- Relaxed has no bands, so its short search needs no hints.
+- A level is the same with or without the table whenever the phone's own search finds it.
+
+#### 6.9.11 What was measured
+
+- Version 8 (level-engine-dev): every kept numbered level from 9 to 300 was solved by a complete
+  search and is inside its bands.
+- Keep rates per attempt (the lead's profile, 120 attempts per board and tier, build/lead/p-*.csv
+  and x-*.csv): with no wave before 3 screws, tier 1 1.6 percent, tier 2 0.3, tier 4 0.4, tier 5
+  0.55, kept on 1 to 4 boards; with `first_wave` 1, 4.6, 4, 2.3 and 2.5 percent, spread over 6 to
+  8 boards. My check (60 attempts per board, build/designer/t2*.csv and t4*.csv): without the
+  early first wave, far colors and plans of four waves keep 0.2 to 1.9 percent on tiers 2 and 4;
+  with it, far colors add nothing (2.5 to 2.7 percent on tier 2, 1.9 to 2.1 on tier 4). The early
+  first wave is the lever.
+- Skip lists (the lead's profile of 300 attempts per board and tier, build/lead/cap/, with
+  `first_wave` 1 on tiers 1 to 5): a board that keeps 0 of 300 on a tier is skipped there, and so
+  is one that keeps 1 of 300 where the tier still deals 8 boards without it; every tier must deal
+  at least 6. The lists and the boards each tier deals are in 6.1. Rocket (nothing covered) is in
+  no numbered tier, and dominoes (0 of 300 on tiers 7 to 10: many covered screws, but each freed
+  by one removal) is in no tier at all. Rocket stays in Relaxed easy (no skip list); dominoes
+  leaves the game, Relaxed hard included, until it is deepened (docs/LATER.md).
+- Bands widened so tiers keep enough boards (3 December 2026): tier 4 careless 0 to 20 became 0
+  to 25 (kept attempts 52 to 85 of 3000, every board with a real rate); tier 5 one ahead 35 to 80
+  became 25 to 80 (57 to 88 kept of 4200, from 3 to 7 boards with 2 or more; raising the top to
+  90 adds 3 more and blurs the rung, so it stays 80); tier 9 digger 5 to 25 became 5 to 32 (1 to
+  5 wins in 16 instead of 1 to 4; 42 to 55 kept, 9 to 10 boards). Tiers 8 (15 to 50) and 10 (0 to
+  13) are unchanged, so the top three rungs still differ.
 
 ## 7. Unlocks
 
@@ -1093,8 +1394,9 @@ document wins if they ever differ:
 |-|-|
 | `tray_size`, `open_boxes`, `box_slots`, `preview`, `tutorial_levels` | 3 |
 | `tiers` (screws, colors, layers, tray uses, novice policy, covered at start) | 6.1 |
-| each tier's `tray`, `peak` and `skip`, `relaxed_tray` | 6.8 |
-| `sawtooth` | 6.3 |
+| each tier's `tray`, `peak` and `skip`, `relaxed_tray` | 6.8 (from Phase 8: 6.1) |
+| each tier's `careless`, `one_ahead`, `digger`, `waves`, `far` and `first_wave` (from Phase 8) | 6.9.2, 6.9.3, 6.9.9 |
+| `sawtooth` (`steps` and `bases` until Phase 8, `ranges` from Phase 8) | 6.3 |
 | `tray_par_slack`, `par_time` | 3, 4 (S7, S8) |
 | `daily`, `relaxed` | 6.6 |
 | `helpers`, `gifts` | 5 |
@@ -1112,41 +1414,41 @@ neighboring tier too. The table is sorted by screws.
 
 | Blueprint | Picture | Kind | Screws | Planks | Layers | Free at start | Covered at start | Suits tiers | Added |
 |-|-|-|-|-|-|-|-|-|-|
-| heart | Heart | silhouette | 9 | 2 | 2 | 9 | 0 (0%) | 1 | Phase 2 |
-| kite | Kite | silhouette | 9 | 4 | 2 | 9 | 0 (0%) | 1 | Phase 2 |
-| mug | Mug | silhouette | 9 | 4 | 2 | 9 | 0 (0%) | 1 | Phase 2 |
-| mushroom | Mushroom | silhouette | 9 | 5 | 2 | 9 | 0 (0%) | 1 | Phase 2 |
-| signpost | Signpost | silhouette | 9 | 4 | 2 | 8 | 1 (11%) | 1 | Phase 2 |
-| flower | Flower | silhouette | 12 | 11 | 2 | 12 | 0 (0%) | 1, 2 | Phase 2 |
-| target | Target | pattern | 12 | 3 | 1 | 12 | 0 (0%) | 1 | Phase 2 |
-| car | Car | silhouette | 15 | 7 | 3 | 13 | 2 (13%) | 2, 3 | Phase 2 |
-| fish | Fish | silhouette | 15 | 9 | 3 | 11 | 4 (27%) | 2, 3 | Phase 1 |
-| house | House | silhouette | 15 | 6 | 2 | 12 | 3 (20%) | 2, 3 | Phase 1 |
-| sailboat | Sailboat | silhouette | 15 | 7 | 3 | 13 | 2 (13%) | 2, 3 | Phase 1 |
-| snowman | Snowman | silhouette | 15 | 9 | 3 | 14 | 1 (7%) | 2, 3 | Phase 2 |
-| windmill | Windmill | silhouette | 15 | 7 | 4 | 10 | 5 (33%) | 3 | Phase 1 |
-| bridge | Bridge | silhouette | 18 | 5 | 4 | 14 | 4 (22%) | 3, 4 | Phase 1 |
-| lighthouse | Lighthouse | silhouette | 18 | 9 | 4 | 16 | 2 (11%) | 3 | Phase 1 |
-| owl | Owl | silhouette | 18 | 7 | 4 | 13 | 5 (28%) | 3, 4 | Phase 2, covered more in Phase 3 |
-| pagoda | Pagoda | silhouette | 18 | 9 | 4 | 15 | 3 (17%) | 3, 4 | Phase 2 |
-| rocket | Rocket | silhouette | 18 | 15 | 3 | 17 | 1 (6%) | 3 | Phase 2 |
-| tree | Tree | silhouette | 18 | 7 | 3 | 15 | 3 (17%) | 3, 4 | Phase 1 |
-| balloon | Hot air balloon | silhouette | 21 | 9 | 4 | 16 | 5 (24%) | 4, 5 | Phase 2, covered more in Phase 3 |
-| barn | Barn | silhouette | 21 | 10 | 4 | 17 | 4 (19%) | 4, 5 | Phase 2 |
-| rings | Rings | pattern | 21 | 10 | 5 | 17 | 4 (19%) | 5 | Phase 1 |
-| train | Train | silhouette | 21 | 10 | 3 | 16 | 5 (24%) | 4, 5 | Phase 2, covered more in Phase 3 |
-| bricks | Brick wall | pattern | 24 | 10 | 4 | 12 | 12 (50%) | 5, 6 | Phase 1 |
-| butterfly | Butterfly | silhouette | 24 | 8 | 4 | 19 | 5 (21%) | 5, 6 | Phase 2, covered more in Phase 3 |
-| crane | Tower crane | silhouette | 24 | 8 | 5 | 21 | 3 (13%) | 5, 6 | Phase 2 |
-| weave | Weave | pattern | 24 | 8 | 3 | 20 | 4 (17%) | 5, 6 | Phase 2 |
-| castle | Castle | silhouette | 27 | 10 | 4 | 19 | 8 (30%) | 6, 7 | Phase 2, covered more in Phase 3 |
-| crates | Crates | pattern | 27 | 9 | 5 | 19 | 8 (30%) | 6, 7 | Phase 2, covered more in Phase 3 |
-| ladybug | Ladybug | silhouette | 27 | 11 | 4 | 17 | 10 (37%) | 6, 7 | Phase 3 |
-| robot | Robot | silhouette | 27 | 16 | 4 | 20 | 7 (26%) | 6, 7 | Phase 2, covered more in Phase 3 |
-| steamboat | Steamboat | silhouette | 27 | 12 | 4 | 21 | 6 (22%) | 6, 7 | Phase 2, covered more in Phase 3 |
-| dominoes | Dominoes | pattern | 30 | 14 | 5 | 20 | 10 (33%) | 7, 8 | Phase 2 |
-| skyline | City skyline | silhouette | 30 | 9 | 5 | 22 | 8 (27%) | 7, 8 | Phase 2, rebuilt in Phase 4 |
-| ziggurat | Step temple | silhouette | 30 | 5 | 5 | 21 | 9 (30%) | 7, 8 | Phase 2 |
+| heart | Heart | silhouette | 9 | 2 | 2 | 9 | 0 (0%) | none | Phase 2 |
+| kite | Kite | silhouette | 9 | 4 | 2 | 9 | 0 (0%) | none | Phase 2 |
+| mug | Mug | silhouette | 9 | 4 | 2 | 9 | 0 (0%) | none | Phase 2 |
+| mushroom | Mushroom | silhouette | 9 | 5 | 2 | 9 | 0 (0%) | none | Phase 2 |
+| signpost | Signpost | silhouette | 9 | 4 | 2 | 8 | 1 (11%) | none | Phase 2 |
+| flower | Flower | silhouette | 12 | 11 | 2 | 12 | 0 (0%) | none | Phase 2 |
+| target | Target | pattern | 12 | 3 | 1 | 12 | 0 (0%) | none | Phase 2 |
+| car | Car | silhouette | 15 | 7 | 3 | 13 | 2 (13%) | 1, 2 | Phase 2 |
+| fish | Fish | silhouette | 15 | 9 | 3 | 11 | 4 (27%) | 1, 2, 3 | Phase 1 |
+| house | House | silhouette | 15 | 6 | 2 | 12 | 3 (20%) | 1, 2, 3 | Phase 1 |
+| sailboat | Sailboat | silhouette | 15 | 7 | 3 | 13 | 2 (13%) | 1, 2 | Phase 1 |
+| snowman | Snowman | silhouette | 15 | 9 | 3 | 14 | 1 (7%) | 1, 2 | Phase 2 |
+| windmill | Windmill | silhouette | 15 | 7 | 4 | 10 | 5 (33%) | 1, 2, 3 | Phase 1 |
+| bridge | Bridge | silhouette | 18 | 5 | 4 | 14 | 4 (22%) | 1, 2, 3, 4, 5 | Phase 1 |
+| lighthouse | Lighthouse | silhouette | 18 | 9 | 4 | 16 | 2 (11%) | 1, 2 | Phase 1 |
+| owl | Owl | silhouette | 18 | 7 | 4 | 13 | 5 (28%) | 1, 2, 3, 4, 5 | Phase 2, covered more in Phase 3 |
+| pagoda | Pagoda | silhouette | 18 | 9 | 4 | 15 | 3 (17%) | 1, 2, 3, 4, 5 | Phase 2 |
+| rocket | Rocket | silhouette | 18 | 15 | 3 | 17 | 1 (6%) | 1, 2 | Phase 2 |
+| tree | Tree | silhouette | 18 | 7 | 3 | 15 | 3 (17%) | 1, 2, 3, 4, 5 | Phase 1 |
+| balloon | Hot air balloon | silhouette | 21 | 9 | 4 | 16 | 5 (24%) | 3, 4, 5, 6 | Phase 2, covered more in Phase 3 |
+| barn | Barn | silhouette | 21 | 10 | 4 | 17 | 4 (19%) | 3, 4, 5 | Phase 2 |
+| rings | Rings | pattern | 21 | 10 | 5 | 17 | 4 (19%) | 3, 4, 5 | Phase 1 |
+| train | Train | silhouette | 21 | 10 | 3 | 16 | 5 (24%) | 3, 4, 5, 6 | Phase 2, covered more in Phase 3 |
+| bricks | Brick wall | pattern | 24 | 10 | 4 | 12 | 12 (50%) | 5, 6, 7 | Phase 1 |
+| butterfly | Butterfly | silhouette | 24 | 8 | 4 | 19 | 5 (21%) | 5, 6, 7 | Phase 2, covered more in Phase 3 |
+| crane | Tower crane | silhouette | 24 | 8 | 5 | 21 | 3 (13%) | 5 | Phase 2 |
+| weave | Weave | pattern | 24 | 8 | 3 | 20 | 4 (17%) | 5 | Phase 2 |
+| castle | Castle | silhouette | 27 | 10 | 4 | 19 | 8 (30%) | 6, 7, 8, 9 | Phase 2, covered more in Phase 3 |
+| crates | Crates | pattern | 27 | 9 | 5 | 19 | 8 (30%) | 6, 7, 8, 9 | Phase 2, covered more in Phase 3 |
+| ladybug | Ladybug | silhouette | 27 | 11 | 4 | 17 | 10 (37%) | 6, 7, 8, 9 | Phase 3 |
+| robot | Robot | silhouette | 27 | 16 | 4 | 20 | 7 (26%) | 6, 7, 8, 9 | Phase 2, covered more in Phase 3 |
+| steamboat | Steamboat | silhouette | 27 | 12 | 4 | 21 | 6 (22%) | 6, 7, 8 | Phase 2, covered more in Phase 3 |
+| dominoes | Dominoes | pattern | 30 | 14 | 5 | 20 | 10 (33%) | 7, 8, 9, 10 | Phase 2 |
+| skyline | City skyline | silhouette | 30 | 9 | 5 | 22 | 8 (27%) | 7, 8, 9, 10 | Phase 2, rebuilt in Phase 4 |
+| ziggurat | Step temple | silhouette | 30 | 5 | 5 | 21 | 9 (30%) | 7, 8, 9, 10 | Phase 2 |
 | bookshelf | Bookshelf | silhouette | 33 | 16 | 4 | 16 | 17 (52%) | 8, 9, 10 | Phase 2, retuned in Phase 4 |
 | catface | Cat | silhouette | 33 | 7 | 4 | 23 | 10 (30%) | 8, 9, 10 | Phase 2 |
 | falling-blocks | Falling blocks | pattern | 33 | 13 | 5 | 23 | 10 (30%) | 8, 9, 10 | Phase 2 |
@@ -1164,8 +1466,12 @@ section 10.1):
 | Before Phase 3 (with the cover rule) | 7 | 6 | 12 | 4 | 5 | 5 | 3 | 8 | 6 | 6 |
 | Now | 7 | 6 | 12 | 7 | 8 | 9 | 8 | 10 | 8 | 8 |
 | After the Phase 5 skips (section 6.8: skyline off tier 7; bookshelf, catface, ferris-wheel and ship-wheel off tier 8) | 7 | 6 | 12 | 7 | 8 | 9 | 7 | 6 | 8 | 8 |
+| Phase 8 tiers (6.1), before the skips | 12 | 12 | 11 | 8 | 12 | 9 | 10 | 15 | 15 | 11 |
+| Phase 8, after the skips (the boards each tier deals) | 8 | 9 | 11 | 8 | 9 | 8 | 8 | 10 | 9 | 9 |
 
-The "Suits tiers" column above is `suits_tier` as authored, before the skips.
+The "Suits tiers" column above is `suits_tier` as authored, before the skips, with the Phase 8
+tiers of 6.1 (screws, layers 1 to 5, and the cover rule on the new `tray_uses`); "none" means the
+board fits no tier and appears only in Relaxed easy (6.9.6).
 
 G7 itself needs only two boards per tier, but the more a tier has, the longer a player goes
 before seeing the same board at that tier again. From level 151 tiers 6 to 10 come once every
@@ -1331,6 +1637,9 @@ Added by the designer:
 18. Every star is explained: the clear screen shows each star's target.
 19. Helpers are a choice: no level needs one, and the bots prove it.
 20. A refused tap (tray full) says why, and costs nothing.
+21. Thinking wins and tapping doesn't (Phase 8): from level 11 random tapping loses
+    most levels, each tier asks for one named habit (6.9.2), and each new habit is introduced
+    once with one short line.
 
 ## 12. Acceptance list for QA
 
@@ -1386,7 +1695,8 @@ Walk these on Windows (tests and bots) and on the phone. Each item names how to 
 
 **Difficulty**
 
-21. tier(N) matches section 6.3 for levels 9 to 30 and 100 to 110.
+21. tier(N) matches section 6.3 for levels 9 to 30 and 100 to 110 (from Phase 8, its `ranges`
+    table, also for 45 to 55, 70 to 80 and 95 to 105).
 22. 100 generated levels per tier pass G1 to G7, and G9a on tiers 7 and 8. The report gives
     the fallback rate, the novice survival and the last tray use position per tier next to it.
 22a. G8: `LevelCatalog.suits_tier` gives section 10's "Suits tiers" column for every
@@ -1401,8 +1711,43 @@ Walk these on Windows (tests and bots) and on the phone. Each item names how to 
     due: one note with the sum); never in Relaxed, never twice, again after a progress reset.
     On the next level the Undo and Extra slot badges count up from the old counts. Prices are 3,
     5 and 8.
-23. The novice policy wins every tier 1 to 3 level and loses every tier 7 to 10 level (G4).
-    The greedy novice bot's win rates per tier are reported next to it.
+22d. Phase 8, G11: on 100 generated levels per tier, a fresh run of 100 games per test player
+    (6.9.1) puts at least 80 percent of levels inside their tier's bands widened by 10 points
+    each way. The report gives each tier's median win shares.
+22e. Phase 8, waves: every generated level of tiers 1 to 10 that did not fall back was colored
+    by waves and proved by the solver; the report gives the planned and built wave depths and the
+    leaks per level.
+22f. Phase 8, schedule and boards: levels 9 to 400 follow the 6.3 `ranges` table, and every
+    level in 9 to 400 that did not fall back is inside its tier's ranges in 6.1 (screws, colors,
+    fewest tray uses, tray, G10). Every numbered level's and Daily's board suits its tier
+    (`LevelCatalog.suits_tier`) and is not on that tier's skip list. No numbered level and no
+    Daily uses heart, kite, mug, mushroom, signpost, flower, target, rocket, snowman or dominoes.
+    Lighthouse and sailboat appear in numbered levels only on tier 2, which is level 11.
+22g. Phase 8, Bart's complaint (random tapping wins), with at least 200 fresh games a level and
+    the random player's win share reported per level and per range of 6.9.4. Levels 9 to 11 are
+    the on-ramp: there the promise is the careless band (tier 1: 45 to 90, tier 2: 15 to 50
+    percent), and a fresh measure may sit up to 10 points outside it, because a kept level
+    leans toward the lucky side of its band's edge (level 11 measured 58.8 percent careless over
+    1000 games against a generator estimate of 41 on 32). From level 12, random tapping wins
+    under 50 percent on every level. From level 21, it wins under 25 percent on every level and
+    under 10 percent on average over each range.
+22h. Phase 8, Daily and Relaxed: the Daily is an ordinary tier 5 level (6.9.6) and passes G11;
+    Relaxed levels are colored by waves and are not checked against the bands; Relaxed easy can
+    deal every board from 9 screws up, including the ten that 22f keeps out of numbered levels
+    (dominoes excepted: it has more than Relaxed easy's screws, and Relaxed hard honors the skip
+    lists).
+22i. Phase 8, the hints table (6.9.10): for every numbered level from 9 to 3000 and every hinted
+    Daily, the level made from its hint is identical (board, colors, queue, par numbers) to the
+    one a full search with no table finds; no numbered level from 9 to 3000 comes from the stored
+    pool; a table whose generator version or data fingerprint differs is ignored, and the levels
+    are then made by the phone's own search.
+22j. Phase 8, waves: tiers 1 to 5 have `first_wave` 1 and tiers 6 to 10 none (6.9.3). The report
+    gives, per tier, the median tap where the last wave fired as a share of the level's screws,
+    and the share of kept levels whose last wave fired after half the screws were taken (the
+    tight endings figure, until G11b is built).
+23. Until Phase 8: the novice policy wins every tier 1 to 3 level and loses every tier 7 to 10
+    level (G4). The greedy novice bot's win rates per tier are reported next to it. From Phase
+    8, G4 is reported only on tiers with bands.
 24. No level shows more than 36 screws, 8 colors, 5 layers or 24 free screws at the start.
 25. On every reachable state of the solver's solution path, free screws are at least 48 du
     apart (UX 7.3 test).
@@ -1420,7 +1765,11 @@ Walk these on Windows (tests and bots) and on the phone. Each item names how to 
 
 29. Level 1 cleared in under 30 seconds by a new player, no text read.
 30. From level 21, the level after each hard level (25 and 26, 30 and 31, ...) is one tier lower with the
-    same tray and least peak; levels 9 to 20 climb without a breather (section 6.3).
+    same tray and least peak; levels 9 to 20 climb without a breather (section 6.3). From Phase 8:
+    the level after each hard level is the breather of its range (6.3): 1 tier lower after 25 and
+    30, 2 lower from 35 to 99 (7 to 5, 8 to 6, 9 to 7), and 3 lower from 100 (10 to 7), and
+    at the next playtest the tester names, for a few levels per range, what they had to notice
+    to win; it should match the rung in 6.9.2.
 31. The fun checklist in section 11, item by item, with notes.
 
 ## 13. Notes for the other roles
@@ -1453,4 +1802,7 @@ Walk these on Windows (tests and bots) and on the phone. Each item names how to 
   drawn clipped to the board panel and under the bars, because a hanging plank can reach up to
   91 gu outside the core (for example level 40's weave bar, down to y 122).
 - **qa-tester.** Section 12, and bot reports per tier group so section 5's table can be
-  checked.
+  checked. Phase 8: items 22d to 22h, using the four test players of 6.9.1.
+- **Phase 8 (6.9).** level-engine-dev: G11, the waves coloring, `first_wave`, the `ranges`
+  sawtooth and the hints table, generator version 8; G11b later. ux-designer: one short line per new habit (6.9.8, ideas in
+  docs/reviews/fun-4.md point 7), and the queue dots if Bart approves them (fun-4 point 3).

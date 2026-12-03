@@ -643,8 +643,10 @@ pause button are 256 units apart.
   - **The tray closing:** when the player arrives by Next from level 11 (or from level 20 to 21),
     the new board slides in with the tray at the old size, then the extra slot closes (the
     frame's end slides in over 300 ms, a dull wood knock, and the frame re-centers). On level 21
-    no line is shown, only the closing. From the title or the map the tray simply appears at its
-    new size.
+    the closing is followed by the level's habit line (3.2.2a), never by the shrink line, which has
+    already shown on level 12. From the title or the map the tray simply appears at its new size.
+- **Habit lines (once each).** From level 9 a few more one time lines, in the shrink line's style,
+  teach the habits the harder levels ask for. They are specified in 3.2.2a.
 - **Full tray:** all slots filled. If any free screw can still go to an open box, play
   continues. The tray frame holds the warning tone with a closed-lid icon in the frame corner.
   A tap on a free screw that has nowhere to go is refused (section 6.1, rule R25).
@@ -684,6 +686,156 @@ what is under what.
 - **Relaxed (decided by Bart):** the bar shows only the free Undo, centered, with no count. Its
   badge reads "Free" and it never runs out. Extra slot and Screwdriver are hidden, and the buy
   dialog never appears.
+
+#### 3.2.2a Habit lines (once each)
+
+Added for Phase 8, the skill ladder (GDD 6.9.8, fun-4 point 7). From level 9 each tier of
+numbered level asks the player for one more habit of thought. Each new habit gets one short
+line, shown once, in the place and manner of the shrink line (3.2.2). The lines are hints, never
+rules and never scolding. They never point at a screw, and nothing in the game points at one
+because of them.
+
+**The lines, word for word.** All seven are 16 bold on two lines: none fits one line at 18 (about
+33 characters fit in the 320 unit inner width), and none is longer than 54 characters, so none
+needs a third line. The HUD already picks 18, then 16 on two lines, by measuring; nothing new
+is needed there.
+
+| Tier | First numbered level today | Line | Characters |
+|-|-|-|-|
+| 1 | 9 | "A full tray ends the level. Look before you tap." | 48 |
+| 2 | 11 | "Nothing fits? Check the covered screws for a match." | 51 |
+| 3 | 12 | no habit line: the shrink line only ("The tray is smaller now. Every slot counts.") | 41 |
+| 4 | none | no line (no new habit) | |
+| 5 | 21 | "A match can be two screws deep. Count before you dig." | 53 |
+| 6 | 25 | "Look for the dig that uses the tray least." | 42 |
+| 7 | 35 | "The shortest dig isn't always best. Try to fill a box." | 54 |
+| 8 | 50 | "Let the tray hold screws whose box comes next." | 46 |
+| 9 | 75 | "Sometimes a match should wait. Check the next box." | 50 |
+| 10 | none | no line (no new habit) | |
+
+- The first level of each tier is read from the schedule in data/tuning.json (`tier_for_level`),
+  never written into the code as a level number. The levels in the table are what the schedule
+  gives today; if the schedule changes, the lines follow their tiers.
+- Words used are the game's own: tray, box, screw, covered. Two words are new in meaning. "Dig"
+  is taking screws off the planks that cover a screw, and the level 21 line ("Count before you
+  dig") comes before the level 25 and 35 lines that use it. "Match" is a screw that fits an
+  open box.
+- No line uses a number, and none says "tap here" or names a screw.
+
+**When one shows.**
+
+1. Only at the start of a numbered level (kind NUMBERED). Never on a tutorial level (1 to 8,
+   their lines are in section 5), Retry, a replay (a level already cleared, from the map), the
+   Daily or Relaxed.
+2. The player has one number in the save: the highest tier whose habit line is shown or passed
+   (call it `habit_seen`, 0 at the start). At a numbered level start with tier T, find the
+   highest tier L that has a line, with L at most T and L above `habit_seen`. If there is one,
+   show that line, and set `habit_seen` to L. Only that one line shows, so a level start never
+   shows two lines, and lower lines that were skipped are never shown later (they would teach a
+   habit the player has already outgrown).
+   - Normal play: levels 9, 11, 21, 25, 35, 50 and 75 each show their line once, in order.
+   - A player who first meets tier 6 at level 30 sees only the tier 6 line, and `habit_seen`
+     becomes 6. A player upgrading from an older version who is already at level 60 sees one
+     line at their next numbered level (the highest line up to that level's tier), and none of
+     the lines below it.
+   - Tiers move down as well as up (21 to 30 is tier 5 four times in five). A level of a lower
+     tier than `habit_seen` shows nothing.
+3. The flag is saved when the line is requested, as the shrink line's is, so quitting during it
+   or Retry never shows it twice. A progress reset sets `habit_seen` back to 0, so the lines
+   show again, like the helper sheets and the shrink line.
+
+**When it meets the other things on a level start.** One line slot, one line, never two, in this
+order of priority:
+
+1. **A helper sheet** (levels 15 and 25, and any level where a helper's sheet is first due)
+   opens first and has the player's full attention. The habit line waits for "Got it" and then
+   shows, with the same short wait as always (0.45 s, which also lets the badge count up). That
+   is the rule 3.13.2 already sets for level 8. So level 25 shows the Screwdriver sheet, then the
+   tier 6 line.
+2. **The shrink line** (a numbered level whose tray is smaller than the starting 5 and has not
+   been seen) wins over a habit line. That is level 12 today, which has no habit line, and level
+   21 for a player who somehow has not seen it at 12. The habit line is not used up: it waits
+   for the next numbered level of its tier or higher, which is level 22 (still tier 5).
+3. **The tray closing** (arriving by Next from level 20 to 21) is an animation, not a line. It
+   plays first, and the habit line starts after it has finished, so the line never shows over a
+   moving tray. The habit line's wait begins when the closing ends.
+
+**Looks and timing.** The same as the shrink line: the 336 x 48 plaque in the helper bar's
+place, the bar fading out and back, 150 ms fades, shown once the board has settled, never
+starting the clock, never needing a tap. It leaves at the player's first action after the
+minimum, or at the maximum.
+
+- **Seconds.** At least 3.5 and at most 6, not 2.5 and 6 as for the shrink line. The habit lines
+  are longer (the longest has 10 words against the shrink line's 7) and a slower or less fluent
+  reader needs about 4 seconds for 10 words. This is the one difference. The player's first
+  action before 3.5 seconds does not dismiss it: the line goes at the first action after 3.5
+  seconds. `show_tray_note` takes the minimum as an optional number so the shrink line keeps 2.5.
+- **No steady outline round the tray for habit lines.** One rule for all seven: the outline
+  means "look at this changed thing", and the shrink line uses it because the tray itself has
+  changed. A habit line advises about thinking, and a ring would turn it into a pointer (and
+  four of the seven are not about the tray). With no outline, the line also never competes with
+  the tray's own warning triangle, which is a different message.
+- Colors, plaque, text contrast (at least 4.5 to 1) and the 18 or 16 bold type are the Tutorial
+  line style's. The line is text only: no icon, no hand, no sound. (A line is a hint, so it
+  makes no sound of its own. The plaque's fade is its only motion.)
+
+**Accessibility.**
+
+- **Reading time.** The longest line is 54 characters, 10 words. At 3.5 seconds that is a bit
+  under 3 words a second, ordinary reading speed. It stays longer when the player does not act
+  (up to 6 seconds). A line that a player misses is harmless: no rule depends on it and the
+  level is still fair. The first habit (look under the planks before using the tray) can be read
+  again any time in Info (3.14, "The basics" entry 8).
+- **Reduce motion.** There is no such setting in Settings and this adds none. The line's only
+  motion is a 150 ms fade of its plaque, which is not flashing and is the same as the shrink
+  line's. If a Reduce motion switch is ever added, the fade becomes instant, as `_instant`
+  already makes it.
+- **Large text.** There is no large text mode: Android's font scale does not change canvas text
+  in this engine setup (7.6). The lines are already the largest type the plaque holds (16 bold
+  on two lines), and none is longer than two lines.
+- **Color.** The lines never name or depend on a color, and the plaque is text only.
+- **One thumb.** The plaque sits in the helper bar's place at the bottom, in the thumb's reach,
+  and needs no tap.
+
+**Info and the lines.** "How to play" gains one entry in "The basics" (3.14, entry 8):
+"Before you send a screw to the tray, look under the planks. A covered screw may be the match
+you need." (102 characters, Body 16, three lines at most.) The existing entry 3 (the tray
+sentence built from data) is not changed.
+
+**Implementation notes.**
+
+- **ui-dev (app flow and Save).**
+  - Save: one new key in the progress file, `habit_seen`, an integer 0 to 10, default 0, kept
+    through an upgrade, reset to 0 by a progress reset. Add `habit_seen() -> int` and
+    `mark_habit_seen(tier: int)`, which only ever raises it. The existing `shrink_line_shown`
+    stays as it is.
+  - Habit lines live in one table in a `src/ui/` script, tier to text, the seven lines above
+    word for word, so a test checks every string is at most 56 characters and holds no em dash
+    or double hyphen.
+  - In `_tray_moments` (app_flow.gd, about line 727), after the shrink line decision: if the
+    shrink line was not shown this time, the level is NUMBERED, not a replay, and no helper
+    sheet is pending, pick the line with the rule above from `level.tier` and `Save.habit_seen()`,
+    call `Save.mark_habit_seen()` and then `level_scene.call("show_tray_note", text, 3.5,
+    false)`. If a helper sheet is pending (`_maybe_helper_sheet` opens one), keep the level's
+    pick and call it from `_helper_sheet_done` once no further sheet opens, in the same way.
+  - If the tray closing played this level, the call must come after the closing; ask
+    gameplay-dev below, so the wait is inside `show_tray_note`.
+  - Info: add entry 8 to "The basics" (3.14).
+  - Tests: the pick for each of tiers 1 to 10 from a fresh save; a skip (first level of tier 6
+    at level 30) shows only the tier 6 line; `habit_seen` of 6 and a tier 5 level shows
+    nothing; Retry, a replay, the Daily and Relaxed show nothing; at level 21 with the shrink
+    line unseen only the shrink line shows and `habit_seen` stays below 5; a progress reset
+    brings the lines back.
+- **gameplay-dev (level scene and HUD).**
+  - `show_tray_note(text, min_seconds := 2.5, outline := true)`: the minimum replaces the
+    `NOTE_MIN` constant for this call, and `outline := false` hides the steady tray outline for
+    this call (the HUD's `set_note_frame` gets an empty rect). The shrink line's call does not
+    change. Both defaults keep today's behavior.
+  - The note's wait must begin after the tray closing has finished. If the closing is running,
+    `NOTE_WAIT` counts from its end.
+  - The note's maximum stays 6 seconds, and the note is still dropped by the next `play()`.
+  - A test: a note with `outline := false` draws no outline; a note with a minimum of 3.5 does
+    not leave at an action made at 3.0 seconds but does leave at one made at 3.6.
 
 #### 3.2.3 States of the level screen
 
@@ -1197,6 +1349,8 @@ Group "The basics":
 6. "A plank with no screws falls. A plank with one screw swings."
 7. "Clear every screw to win. If the tray is full and nothing fits, you are out of room. Retry is
    free."
+8. "Before you send a screw to the tray, look under the planks. A covered screw may be the match
+   you need." (Phase 8; the habit lines of 3.2.2a are the same advice, shown once in play.)
 
 Group "Helpers" (each entry starts with its icon):
 1. "Undo. Takes back your last move. Two free on level 8."
@@ -1622,6 +1776,13 @@ For the lead to pass on.
   (inputs Wc, Hc, dpu; outputs b, f, stacked or split) is in 3.2.1a, and needs the safe area
   and the device's dp per unit.
 - **audio-dev:** sound list is the brief's; a button press reuses the knock quietly.
+- **New from 3 December 2026 (Phase 8, habit lines, 3.2.2a):**
+  - **ui-dev:** the `habit_seen` integer in the save and its pick rule; the table of seven lines;
+    the call from `_tray_moments` and from `_helper_sheet_done`; Info entry 8 (3.14).
+  - **gameplay-dev:** `show_tray_note(text, min_seconds, outline)`; the wait starts after the
+    tray closing.
+  - **level-engine-dev:** nothing, but `level.tier` must be set on every numbered level,
+    including stored ones (the pick reads it).
 - **New from 22 October 2026 (Phase 5):**
   - **gameplay-dev:** the tray takes its slot count from the level (3.2.2): tutorial 5, levels 9
     to 11 five, 12 to 20 four, 21 and up three, daily three, Relaxed five `[GDD]`; Extra slot
@@ -1698,6 +1859,11 @@ For the lead to pass on.
     slot wider and the warning follows the new count.
 22. The shrink line shows once, at level 12, in the helper bar place, and never again; the gift
     note shows once at 50 and once at 100 on the clear screen, with no button.
+23. Habit lines (3.2.2a): each of the seven shows once, on the first numbered level of its tier
+    (9, 11, 21, 25, 35, 50, 75 today), word for word, on the same plaque as the shrink line, 16
+    bold on at most two lines and not clipped, with no tray outline; never on a tutorial level,
+    Retry, a replay, the Daily or Relaxed; never two on one level start; after "Got it" at level
+    25 and after the tray closing at level 21; it stays at least 3.5 seconds and at most 6.
 
 ## 10. Decided by Bart
 
@@ -1763,6 +1929,11 @@ For the lead to pass on.
    Phase 7. The fixed sentence names the button. I propose "WoodLogic collects nothing: no ads,
    no tracking, no internet. The game itself sends nothing." for that build only. It is fixed
    wording in CLAUDE.md, so it needs your approval before the store build.
+
+2. **Habit lines (Phase 8, 3.2.2a).** Seven one time lines from level 9, written for the skill
+   ladder. They stay 3.5 to 6 seconds (the shrink line stays 2.5 to 6), have no tray outline,
+   and a player who skips a tier sees only the highest line for their level. Say if you want
+   the same 2.5 seconds as the shrink line, or the outline on some lines.
 
 **Pending for Phase 5:**
 - **Relaxed tray size.** The game designer is deciding whether Relaxed keeps 5 slots. This file

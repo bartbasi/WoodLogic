@@ -18,6 +18,10 @@ const NOVICE_WIN := 0
 const NOVICE_EITHER := 1
 const NOVICE_LOSE := 2
 const NOVICE_NAMES: Array[String] = ["win", "either", "lose"]
+## The most waves in one plan of a tier's "waves".
+const MAX_WAVES := 6
+## The largest "first_wave" a tier may give.
+const MAX_FIRST_WAVE := 30
 
 
 ## One row of GDD 6.1. Ranges are inclusive.
@@ -37,8 +41,68 @@ class TierSpec extends RefCounted:
 	var peak := Vector2i(0, -1)
 	## Blueprint ids kept out of this tier's deal (the file's "skip"; LevelCatalog.suits_tier).
 	var skip := PackedStringArray()
+	## G11 (generator version 8): the band, in whole percent [low, high], that each test player's
+	## share of games won must fall in (the file's "careless", "one_ahead" and "digger"; see
+	## Solver.CARELESS and the others). Vector2i(-1, -1) when the tier does not ask about it.
+	var careless := Vector2i(-1, -1)
+	var one_ahead := Vector2i(-1, -1)
+	var digger := Vector2i(-1, -1)
+	## The waves coloring's plans (the file's "waves"): each a list of dig depths, one per wave
+	## (see WaveColoring). Empty: the tier colors and accepts as generator version 7 did.
+	var waves: Array[PackedInt32Array] = []
+	## The percent chance that a level's tray colors come from far down the queue (the file's
+	## "far"; see WaveColoring).
+	var far: int = 0
+	## The screws taken before the first wave may fire (the file's "first_wave", from 1), or 0
+	## when the file has none: then the designer's rule (see Generator._wave_starts).
+	var first_wave: int = 0
+
+	## The band of a test player (Solver.CARELESS, ONE_AHEAD or DIGGER).
+	func band(player: int) -> Vector2i:
+		match player:
+			0:
+				return careless
+			1:
+				return one_ahead
+			2:
+				return digger
+		return Vector2i(-1, -1)
+
+	## Whether the tier asks about any test player (G11).
+	func has_bands() -> bool:
+		return careless.x >= 0 or one_ahead.x >= 0 or digger.x >= 0
+
+	## A copy of this row (the generator widens a copy for a plan, see Generator.spec_for).
+	func copy() -> TierSpec:
+		var t := TierSpec.new()
+		t.tier = tier
+		t.group = group
+		t.screws = screws
+		t.colors = colors
+		t.layers = layers
+		t.tray_uses = tray_uses
+		t.novice = novice
+		t.covered_pct = covered_pct
+		t.tray = tray
+		t.peak = peak
+		t.skip = skip.duplicate()
+		t.careless = careless
+		t.one_ahead = one_ahead
+		t.digger = digger
+		t.waves = waves.duplicate()
+		t.far = far
+		t.first_wave = first_wave
+		return t
 
 
+## The MD5 of the loaded file's data in a fixed form (canonical_md5), leaving out the keys in
+## NOT_IN_ATTEMPTS; "" before a file is loaded. Part of LevelCatalog.data_fingerprint, which the
+## hints table must match.
+static var data_hash: String = ""
+## Keys no attempt of a numbered level or a daily depends on (which attempt is kept, that is):
+## the helpers, unlocks and gifts, when the modes open, the par time and tray par slack (they only
+## label the level kept) and Relaxed's. Changing them keeps the hints table.
+const NOT_IN_ATTEMPTS: Array[String] = ["helpers", "unlocks", "gifts", "modes_open_after_level", "par_time", "tray_par_slack", "relaxed", "relaxed_tray"]
 ## Tray slots at the start of an attempt (R1): the tutorial's, and any tier's without its own.
 static var tray_size: int = 5
 ## Relaxed levels' tray when the file gives one ("relaxed_tray"), else 0: their tier's.
@@ -128,7 +192,7 @@ static func load_text(text: String, errors: PackedStringArray) -> bool:
 				errors.append("tier %d is not an object" % (i + 1))
 				continue
 			var where := "tier %d" % (i + 1)
-			_exact_keys(row, ["tier", "group", "screws", "colors", "layers", "tray_uses", "novice", "covered_pct"], where, errors, ["tray", "peak", "skip"])
+			_exact_keys(row, ["tier", "group", "screws", "colors", "layers", "tray_uses", "novice", "covered_pct"], where, errors, ["tray", "peak", "skip", "careless", "one_ahead", "digger", "waves", "far", "first_wave"])
 			var t := TierSpec.new()
 			t.tier = _int(row, "tier", i + 1, i + 1, where, errors)
 			t.group = _choice(row, "group", GROUPS, where, errors)
@@ -156,6 +220,14 @@ static func load_text(text: String, errors: PackedStringArray) -> bool:
 						t.skip.append(id)
 					else:
 						errors.append("%s.skip must list blueprint ids, each once" % where)
+			# G11's bands and the waves coloring (generator version 8).
+			var r := row as Dictionary
+			t.careless = _range(r, "careless", 0, 100, where, errors) if r.has("careless") else Vector2i(-1, -1)
+			t.one_ahead = _range(r, "one_ahead", 0, 100, where, errors) if r.has("one_ahead") else Vector2i(-1, -1)
+			t.digger = _range(r, "digger", 0, 100, where, errors) if r.has("digger") else Vector2i(-1, -1)
+			t.far = _int(r, "far", 0, 100, where, errors) if r.has("far") else 0
+			t.first_wave = _int(r, "first_wave", 1, MAX_FIRST_WAVE, where, errors) if r.has("first_wave") else 0
+			t.waves = _wave_plans(r.get("waves", []), t.tray, where, errors)
 			var fits := false
 			for m: int in range(t.screws.x, t.screws.y + 1):
 				fits = fits or m % maxi(new_slots, 1) == 0
@@ -320,7 +392,18 @@ static func load_text(text: String, errors: PackedStringArray) -> bool:
 	gifts = new_gifts
 	modes_open_after_level = new_modes
 	recent_blueprints_excluded = new_recent
+	var core := d.duplicate(true)
+	for key: String in NOT_IN_ATTEMPTS:
+		core.erase(key)
+	data_hash = canonical_md5(core)
 	return true
+
+
+## The MD5 of JSON data written in a fixed form (keys sorted, no spaces), so the same data gives
+## the same hash however its file was laid out, and whether it was read as text or as an
+## imported resource (an exported game may hold JSON either way).
+static func canonical_md5(data: Variant) -> String:
+	return JSON.stringify(data, "", true).md5_text()
 
 
 ## The tier row (1 to 10).
@@ -434,6 +517,24 @@ static func _range(d: Dictionary, key: String, low: int, high: int, where: Strin
 	if a > b:
 		errors.append("%s.%s: low is above high" % [where, key])
 	return Vector2i(a, b)
+
+
+## A tier's "waves": a list of wave plans, each a list of 1 to MAX_WAVES dig depths, each from 1
+## to the tier's tray. An empty list is allowed (the tier colors as version 7 did).
+static func _wave_plans(v: Variant, tray: int, where: String, errors: PackedStringArray) -> Array[PackedInt32Array]:
+	var out: Array[PackedInt32Array] = []
+	if not v is Array:
+		errors.append("%s.waves must be a list of wave plans" % where)
+		return out
+	for plan: Variant in v:
+		if not (plan is Array and not (plan as Array).is_empty() and (plan as Array).size() <= MAX_WAVES):
+			errors.append("%s.waves: each plan must list 1 to %d dig depths" % [where, MAX_WAVES])
+			return out
+		var depths := PackedInt32Array()
+		for d: Variant in plan:
+			depths.append(_whole(d, 1, tray, "%s.waves depths (at most the tray's %d)" % [where, tray], errors))
+		out.append(depths)
+	return out
 
 
 ## sawtooth.ranges: [first level, tiers] entries, first levels rising from first_level, tiers 1

@@ -17,6 +17,7 @@ signal settings_changed
 signal progress_changed
 
 const FORMAT := 1
+const MAX_HABIT := 10
 const PROGRESS_FILE := "progress.json"
 const SETTINGS_FILE := "settings.json"
 const NEXT_LEVEL_FILE := "next_level.json"
@@ -131,6 +132,7 @@ func default_progress() -> Dictionary:
 		"stats": {"cleared": 0, "three_star": 0, "helpers_used": 0, "time": time},
 		"unlocked": {"wood": [DEFAULT_WOOD], "metal": [DEFAULT_METAL]},
 		"shrink_line_shown": false,
+		"habit_seen": 0,
 		"gifts_given": [],
 	}
 
@@ -230,6 +232,19 @@ func tray_note_shown() -> bool:
 func mark_tray_note_shown() -> void:
 	if not tray_note_shown():
 		_progress["shrink_line_shown"] = true
+		_progress_changed()
+
+
+## The highest tier whose habit line (UX 3.2.2a) was shown or passed, 0 to MAX_HABIT.
+func habit_seen() -> int:
+	return int(_progress["habit_seen"])
+
+
+## Raises habit_seen to `tier` (never lowers it; out of range is clamped).
+func mark_habit_seen(tier: int) -> void:
+	var t := clampi(tier, 0, MAX_HABIT)
+	if t > habit_seen():
+		_progress["habit_seen"] = t
 		_progress_changed()
 
 
@@ -757,6 +772,8 @@ func _clean_progress(raw: Dictionary) -> Dictionary:
 			out["shrink_line_shown"] = raw["shrink_line_shown"]
 		else:
 			_problem("progress.shrink_line_shown must be true or false")
+	# An older save has no habit_seen: 0, and that is not a problem.
+	out["habit_seen"] = _whole_in(raw, "habit_seen", 0, MAX_HABIT, 0, "progress")
 	out["gifts_given"] = _clean_gifts(raw.get("gifts_given", []))
 	return out
 

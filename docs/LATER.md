@@ -130,3 +130,59 @@ QA (qa-tester):
 - **One move from 11 to 12:** start the tray closing as the last box of level 11 clears.
 - **Stop latency on the phone:** time how fast quitting returns while a tier 10 level is being
   made, in the timing build.
+
+## From Phase 8 (3 December 2026)
+
+Play (game-designer, ux-designer, lead):
+
+- **Show the rest of the box queue as small colored dots** (first listed in Phase 1). Both
+  designers now recommend it: from level 35 the levels ask the player to plan which colors
+  come back soon, and three of the new habit lines point at the box queue. Without the dots a
+  player learns the queue by retrying, which is memory, not logic. The game designer measured
+  that seeing the whole queue does not make levels easier for a test player, so it is a
+  readability change. The level 50 line could then say that the dots show what comes next.
+- **Tight endings as a rule (G11b).** Replay the coloring's own solution to the start of its
+  last wave and play the test players from there, with a ceiling on their win share, so a
+  level cannot be decided in its first five taps and coast after that.
+- **Covering for the eleven flat boards** (heart, kite, mug, mushroom, signpost, flower,
+  target, snowman, rocket, sailboat, lighthouse), for example a lid on the mug or a cap on the
+  mushroom, so numbered levels can use them again. Today little or nothing on them is covered,
+  so they can carry no dig: Relaxed easy draws them all, and of the numbered tiers only tier 2
+  draws two of them (lighthouse and sailboat).
+- **Dominoes is in no mode now.** It carried no tier in 300 attempts each (tiers 7 to 10), so
+  every tier it fits skips it, and Relaxed hard honors skip lists. Either Relaxed ignores the
+  skip lists (it has no bands), or the board gets more covering.
+- **Rocket is in Relaxed easy only,** like the other flat boards.
+- **A coloring that plants a "match should wait" moment on purpose.** On some of the hardest
+  levels the deciding mistake is a match taken too early. Today that happens by chance.
+- **A hint on request in Pause** that shows the last habit line again.
+
+Tools (game-designer, lead):
+
+- **The blame probe as a tools/levels report:** for each lost test game, the tap that turned a
+  winnable position into a lost one, and how many taps later the level ended.
+- **A faster solver search.** With the hints table the phone makes one attempt per level, and
+  on tiers 8 to 10 the proof (the complete search) is 60 to 70 percent of that time.
+- **A dig ranking that looks at the one ahead player.** When nothing fits, that player breaks
+  ties by the tap that frees the most screws, which often leads it into the dig. Ranking digs
+  lower when their first tap frees many screws would raise the share of attempts that land in
+  a band on tiers 6 to 8.
+- **A report of where all attempts land,** not only the kept ones, so bands can be set where
+  levels exist (tonight this was a scratch script).
+- **Confirm a kept level with more games.** A level is kept on 32 careless and 16 one ahead
+  and digger games, so kept levels lean toward the lucky side of a band's edge: measured again
+  with 100 fresh games, about a quarter of levels sit outside a band, most of them by under 10
+  points. The game designer suggests 128 more careless games whenever the first share is
+  within 10 points of an edge. It lowers the share of attempts kept and changes every level,
+  so it belongs to a planned rebuild.
+- **Let a hint carry the proof.** The table could hold the offline solution and tray par as
+  well as the attempt, so the phone replays a solution (a proof in itself) instead of
+  searching. Hinted levels on tiers 7 to 10 take 0.4 to 2 seconds on a PC today, made one
+  level ahead in the background, and that would bring them near the 300 ms target.
+- **A hints table for Relaxed.** Relaxed medium and hard search on the phone with 40 attempts;
+  two of 60 sampled levels found nothing and took a stored level, one after 5.5 seconds on a
+  PC.
+- **Catface on tier 8 is the costly board** (a median of 324 attempts per kept level, against
+  60 for the tier, and 2,832 at worst). That is fine for the offline table, but it is where a
+  level past 3,000 would come closest to the search budget. Skipping it on tier 8 would
+  shorten the search.

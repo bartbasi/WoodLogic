@@ -72,6 +72,9 @@ var _helper_sheet_for := ""
 ## The tray size of the level the player just cleared, set when Next is tapped, so the next
 ## level can close its tray if it is smaller. 0 when the level did not come from Next.
 var _arrival_tray := 0
+## The tier of this level when it may show a habit line (UX 3.2.2a), 0 when it may not. Kept
+## while a helper sheet is open, so the line shows after "Got it".
+var _habit_level_tier := 0
 
 
 func _ready() -> void:
@@ -716,8 +719,10 @@ func _begin(level: LevelData, replay: bool) -> void:
 	if not _gift_before.is_empty():
 		level_scene.call("show_helper_gift", _gift_before)
 		_gift_before = {}
+	_habit_level_tier = 0
 	_tray_moments(level, replay)
-	_maybe_helper_sheet(level)
+	if not _maybe_helper_sheet(level):
+		_show_habit_line()
 
 
 ## The smaller tray (UX 3.2.2): the closing animation when the player arrives by Next and
@@ -736,6 +741,25 @@ func _tray_moments(level: LevelData, replay: bool) -> void:
 	if not replay and level.kind == NUMBERED and tray < Tuning.tray_size and not Save.tray_note_shown():
 		Save.mark_tray_note_shown()
 		level_scene.call("show_tray_note", "The tray is smaller now. Every slot counts.")
+		return
+	# A habit line (UX 3.2.2a): numbered, not a replay, and the shrink line did not take the slot.
+	if not replay and level.kind == NUMBERED:
+		_habit_level_tier = level.tier
+
+
+## Shows this level's habit line if one is due (UX 3.2.2a): the highest line up to the level's
+## tier that the player has not passed. Marked when requested, so Retry or quitting never
+## shows it twice. Called once no helper sheet is open.
+func _show_habit_line() -> void:
+	var tier := _habit_level_tier
+	_habit_level_tier = 0
+	if tier <= 0 or level_scene == null or not is_instance_valid(level_scene):
+		return
+	var pick := HabitLines.pick(tier, Save.habit_seen())
+	if pick <= 0:
+		return
+	Save.mark_habit_seen(pick)
+	level_scene.call("show_tray_note", HabitLines.text_for(pick), HabitLines.MIN_SECONDS, false)
 
 
 ## What is worth having ready while this level is played, all at low priority and in this
@@ -815,14 +839,16 @@ func _push_helpers() -> void:
 
 ## Shows the explanation of the first helper this level introduces and the player has not met
 ## (UX 3.13.1), before the first tap. The clock is held while it is open.
-func _maybe_helper_sheet(level: LevelData) -> void:
+## Returns true if a sheet was opened.
+func _maybe_helper_sheet(level: LevelData) -> bool:
 	if level.kind != NUMBERED and level.kind != LevelData.TUTORIAL:
-		return
+		return false
 	for h: String in HELPER_ORDER:
 		var info: Dictionary = Tuning.helpers[h]
 		if level.number >= int(info["first_level"]) and not Save.is_helper_met(h):
 			_show_helper_sheet(h)
-			return
+			return true
+	return false
 
 
 func _show_helper_sheet(helper: String) -> void:
@@ -842,8 +868,9 @@ func _helper_sheet_done() -> void:
 		Save.mark_helper_met(helper, int(Tuning.helpers[helper]["free"]))
 		_push_helpers()
 		level_scene.call("highlight_helper", helper)
-	if _current != null:
-		_maybe_helper_sheet(_current)
+	if _current != null and _maybe_helper_sheet(_current):
+		return
+	_show_habit_line()
 
 
 func _on_helper_used(helper: String) -> void:

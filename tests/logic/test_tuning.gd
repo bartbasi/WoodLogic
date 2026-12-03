@@ -19,28 +19,30 @@ func test_15a_tuning_file_loads_and_matches_the_gdd() -> void:
 	_load_real()
 	# Section 3.
 	check_eq([Tuning.tray_size, Tuning.open_boxes, Tuning.box_slots, Tuning.preview, Tuning.tutorial_levels], [5, 2, 3, 2, 8], "tray, open boxes, slots, preview, tutorial levels")
-	# Section 6.1, row by row: tier, group, screws, colors, layers, fewest tray uses, novice.
+	# Section 6.1, row by row: tier, group, screws, colors, layers, fewest tray uses, novice
+	# (the skill ladder of 3 December 2026: the test players' bands replace the novice rule).
 	var rows := [
-		[1, "easy", 9, 12, 2, 3, 1, 2, 0, 0, "win"],
-		[2, "easy", 12, 15, 3, 3, 2, 3, 0, 1, "win"],
-		[3, "easy", 15, 18, 3, 4, 2, 4, 0, 1, "win"],
-		[4, "medium", 18, 21, 4, 4, 3, 4, 1, 2, "either"],
-		[5, "medium", 21, 24, 4, 5, 3, 5, 1, 2, "either"],
-		[6, "medium", 24, 27, 5, 5, 3, 5, 1, 3, "either"],
-		[7, "hard", 27, 30, 5, 6, 4, 5, 2, 3, "lose"],
-		[8, "hard", 30, 33, 6, 7, 4, 5, 2, 4, "lose"],
-		[9, "expert", 33, 36, 7, 7, 4, 5, 3, 4, "lose"],
-		[10, "expert", 33, 36, 7, 8, 4, 5, 3, 5, "lose"],
+		[1, "easy", 15, 18, 3, 4, 1, 5, 0, 2, "either"],
+		[2, "easy", 15, 18, 4, 4, 1, 5, 0, 3, "either"],
+		[3, "easy", 15, 21, 4, 5, 1, 5, 1, 3, "either"],
+		[4, "medium", 18, 21, 4, 5, 1, 5, 1, 4, "either"],
+		[5, "medium", 18, 24, 5, 5, 1, 5, 1, 4, "either"],
+		[6, "medium", 21, 27, 5, 6, 1, 5, 2, 5, "either"],
+		[7, "hard", 24, 30, 6, 7, 1, 5, 2, 6, "either"],
+		[8, "hard", 27, 33, 6, 7, 1, 5, 2, 6, "either"],
+		[9, "expert", 27, 36, 7, 8, 1, 5, 3, 7, "either"],
+		[10, "expert", 30, 36, 7, 8, 1, 5, 3, 7, "either"],
 	]
 	check_eq(Tuning.tiers.size(), 10, "ten tiers")
 	for r: Array in rows:
 		var t := Tuning.tier(r[0])
 		var got := [t.tier, t.group, t.screws.x, t.screws.y, t.colors.x, t.colors.y, t.layers.x, t.layers.y, t.tray_uses.x, t.tray_uses.y, Tuning.NOVICE_NAMES[t.novice]]
 		check_eq(got, r, "tier %d" % r[0])
-	# Sections 6.3 and 6.8: the deal of Bart's schedule, in the steps and bases form.
-	check_eq(Tuning.sawtooth_steps, PackedInt32Array([-1, -1, -1, 0, 0]), "sawtooth steps")
-	check_eq(Tuning.sawtooth_bases, [Vector2i(9, 1), Vector2i(11, 3), Vector2i(12, 4), Vector2i(14, 3), Vector2i(16, 5), Vector2i(19, 4), Vector2i(21, 6), Vector2i(50, 8), Vector2i(100, 10)], "sawtooth bases")
-	check(Tuning.sawtooth_ranges.is_empty(), "no ranges form")
+	# Sections 6.3 and 6.8: the schedule, in the ranges form (see test_6_8_sawtooth_...).
+	var starts := []
+	for entry: Array in Tuning.sawtooth_ranges:
+		starts.append(entry[0])
+	check_eq(starts, [9, 11, 12, 16, 21, 31, 50, 75, 100], "the schedule's ranges")
 	# Section 6.8: tray, least peak and skipped boards per tier, the Relaxed tray, the gifts.
 	var trays := []
 	var peaks := []
@@ -50,17 +52,58 @@ func test_15a_tuning_file_loads_and_matches_the_gdd() -> void:
 		peaks.append(t.peak.x)
 		skips.append(",".join(t.skip))
 	check_eq(trays, [5, 5, 4, 4, 3, 3, 3, 3, 3, 3], "trays")
-	check_eq(peaks, [0, 0, 0, 1, 1, 1, 2, 2, 3, 3], "least peaks")
-	check_eq(skips, ["", "", "", "", "", "", "skyline", "bookshelf,catface,ferris-wheel,ship-wheel", "", ""], "boards each tier skips")
+	check_eq(peaks, [0, 0, 1, 1, 1, 2, 2, 2, 3, 3], "least peaks")
+	check_eq(skips, ["lighthouse,rocket,sailboat,snowman", "pagoda,rocket,snowman", "lighthouse,rocket,snowman", "lighthouse,rocket", "barn,butterfly,lighthouse,rocket,train", "barn,rings,train", "butterfly,crane,dominoes", "dominoes,falling-blocks,jellyfish,skyline,ziggurat", "bookshelf,catface,dominoes,falling-blocks,ferris-wheel,skyline", "catface,dominoes"], "boards each tier skips (the lead's 300 attempt profile of every board)")
+	# Section 6.9 (G11): each tier's bands for the test players, its wave plans and far share.
+	var bands := []
+	var waves := []
+	var far := []
+	for t: Tuning.TierSpec in Tuning.tiers:
+		bands.append([t.careless, t.one_ahead, t.digger])
+		var plans := []
+		for plan: PackedInt32Array in t.waves:
+			plans.append(Array(plan))
+		waves.append(plans)
+		far.append(t.far)
+	var none := Vector2i(-1, -1)
+	check_eq(bands, [
+		[Vector2i(45, 90), Vector2i(80, 100), none],
+		[Vector2i(15, 50), Vector2i(75, 100), none],
+		[Vector2i(5, 35), Vector2i(70, 100), none],
+		[Vector2i(0, 25), Vector2i(65, 100), none],
+		[Vector2i(0, 10), Vector2i(25, 80), Vector2i(70, 100)],
+		[Vector2i(0, 10), Vector2i(0, 35), Vector2i(60, 100)],
+		[Vector2i(0, 10), Vector2i(0, 15), Vector2i(25, 90)],
+		[Vector2i(0, 10), Vector2i(0, 10), Vector2i(15, 50)],
+		[Vector2i(0, 5), Vector2i(0, 10), Vector2i(5, 32)],
+		[Vector2i(0, 5), Vector2i(0, 5), Vector2i(0, 13)],
+	], "the bands: careless, one ahead, digger")
+	check_eq(waves, [
+		[[1], [1, 1]],
+		[[1, 1], [1, 1, 1], [2]],
+		[[1, 1], [1, 1, 1], [2], [2, 1]],
+		[[1, 1, 1], [2, 1], [2]],
+		[[2], [2, 1], [1, 1, 1], [2, 2]],
+		[[2, 2], [3], [3, 1], [2, 1, 1]],
+		[[3], [3, 2], [2, 2, 2], [3, 1]],
+		[[3, 2], [3, 3], [3, 2, 1]],
+		[[3, 3], [3, 3, 3], [3, 3, 2]],
+		[[3, 3], [3, 3, 3], [3, 3, 2]],
+	], "the wave plans")
+	check_eq(far, [0, 0, 0, 0, 0, 0, 0, 50, 50, 50], "far tray colors, percent")
+	var first := []
+	for t: Tuning.TierSpec in Tuning.tiers:
+		first.append(t.first_wave)
+	check_eq(first, [1, 1, 1, 1, 1, 0, 0, 0, 0, 0], "first wave once one screw is taken on tiers 1 to 5; the designer's rule above")
 	check_eq(Tuning.relaxed_tray, 5, "the Relaxed tray")
 	check_eq(Tuning.gifts, [{"level": 50, "undo": 2, "extra_slot": 1, "screwdriver": 0}, {"level": 100, "undo": 2, "extra_slot": 1, "screwdriver": 0}], "gifts")
 	# Sections 3 and 4 (S7, S8).
-	check_eq(Tuning.tray_par_slack, [Vector2i(9, 2), Vector2i(31, 1), Vector2i(101, 0)], "tray par slack")
+	check_eq(Tuning.tray_par_slack, [Vector2i(9, 2), Vector2i(31, 1)], "tray par slack")
 	check_eq(Tuning.par_base_s, 10, "par base")
-	check_eq(Tuning.par_tenths, {"easy": 30, "medium": 35, "hard": 40, "expert": 45}, "par seconds per screw, in tenths")
+	check_eq(Tuning.par_tenths, {"easy": 35, "medium": 40, "hard": 45, "expert": 50}, "par seconds per screw, in tenths")
 	check_eq(Tuning.par_round_s, 5, "par rounding")
 	# Section 6.6.
-	check_eq([Tuning.daily_tier, Tuning.daily_slack, Tuning.daily_group], [6, 1, "medium"], "daily")
+	check_eq([Tuning.daily_tier, Tuning.daily_slack, Tuning.daily_group], [5, 1, "medium"], "daily")
 	check_eq(Tuning.relaxed, {"easy": Vector2i(1, 3), "medium": Vector2i(4, 6), "hard": Vector2i(7, 8)}, "relaxed bands")
 	# Section 5.
 	check_eq(Tuning.helpers, {
@@ -79,35 +122,25 @@ func test_15a_tuning_file_loads_and_matches_the_gdd() -> void:
 
 func test_6_8_sawtooth_tiers_follow_barts_schedule() -> void:
 	_load_real()
-	# GDD 6.8: levels 9 to 20 one by one, then (n - 1) mod 5 inside each range.
-	var expected := [1, 1, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 6, 6, 5, 5, 5, 6, 6]
+	# GDD 6.8 (the skill ladder): levels 9 to 20 one by one, then (n - 1) mod 5 inside each range.
+	var expected := [1, 1, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4]
 	for i: int in expected.size():
 		check_eq(Tuning.tier_for_level(9 + i), expected[i], "tier of level %d" % (9 + i))
-	for n: int in range(50, 60):
-		check_eq(Tuning.tier_for_level(n), [8, 7, 7, 7, 8][(n - 50) % 5], "tier of level %d" % n)
-	for n: int in range(100, 110):
-		check_eq(Tuning.tier_for_level(n), [10, 9, 9, 9, 10][(n - 100) % 5], "tier of level %d" % n)
+	var cycles := {21: [5, 5, 5, 5, 6], 31: [5, 6, 6, 6, 7], 50: [6, 7, 7, 7, 8], 75: [7, 8, 8, 8, 9], 100: [7, 8, 8, 9, 10]}
+	var ends := {21: 30, 31: 49, 50: 74, 75: 99, 100: 400}
+	for first: int in cycles:
+		for n: int in range(first, int(ends[first]) + 1):
+			check_eq(Tuning.tier_for_level(n), cycles[first][(n - 1) % 5], "tier of level %d" % n)
 	check_eq(Tuning.tier_for_level(10000), Tuning.tier_for_level(10000 - 5), "the cycle holds far out")
-	# The fixture writes the same deal in the ranges form: both give every level the same tier.
-	var real := PackedInt32Array()
-	for n: int in range(9, 1001):
-		real.append(Tuning.tier_for_level(n))
-	var errors := PackedStringArray()
-	check(Tuning.load_text(FileAccess.get_file_as_string(FIXTURE), errors), "the fixture loads: %s" % "; ".join(errors))
-	_changed = true
-	var ranged := PackedInt32Array()
-	for n: int in range(9, 1001):
-		ranged.append(Tuning.tier_for_level(n))
-	check_eq(ranged, real, "the ranges form and the steps and bases form deal the same tiers, levels 9 to 1000")
 
 
 func test_s7_s8_slack_and_par_time_by_level_and_group() -> void:
 	_load_real()
-	check_eq([Tuning.slack_for_level(9), Tuning.slack_for_level(30), Tuning.slack_for_level(31), Tuning.slack_for_level(100), Tuning.slack_for_level(101), Tuning.slack_for_level(5000)], [2, 2, 1, 1, 0, 0], "slack")
-	check_eq(Tuning.par_time_for(18, "medium"), 75, "18 screws medium")
-	check_eq(Tuning.par_time_for(30, "hard"), 130, "30 screws hard")
-	check_eq(Tuning.par_time_for(36, "expert"), 175, "36 screws expert")
-	check_eq(Tuning.par_time_for(12, "easy"), 50, "12 screws easy: 46, so 50")
+	check_eq([Tuning.slack_for_level(9), Tuning.slack_for_level(30), Tuning.slack_for_level(31), Tuning.slack_for_level(100), Tuning.slack_for_level(101), Tuning.slack_for_level(5000)], [2, 2, 1, 1, 1, 1], "slack")
+	check_eq(Tuning.par_time_for(18, "medium"), 85, "18 screws medium: 82, so 85")
+	check_eq(Tuning.par_time_for(30, "hard"), 145, "30 screws hard")
+	check_eq(Tuning.par_time_for(36, "expert"), 190, "36 screws expert")
+	check_eq(Tuning.par_time_for(12, "easy"), 55, "12 screws easy: 52, so 55")
 
 
 func test_15a_a_bad_tuning_file_is_caught_and_changes_nothing() -> void:
@@ -124,9 +157,9 @@ func test_15a_a_bad_tuning_file_is_caught_and_changes_nothing() -> void:
 		"novice maybe": func(d: Dictionary) -> void: d["tiers"][0]["novice"] = "maybe",
 		"low above high": func(d: Dictionary) -> void: d["tiers"][2]["screws"] = [18, 15],
 		"fractional screws": func(d: Dictionary) -> void: d["tiers"][2]["screws"] = [15.5, 18],
-		"more colors than screws allow": func(d: Dictionary) -> void: d["tiers"][0]["colors"] = [5, 5],
-		"four steps": func(d: Dictionary) -> void: (d["sawtooth"]["steps"] as Array).pop_back(),
-		"bases not rising": func(d: Dictionary) -> void: d["sawtooth"]["bases"][2] = [20, 4],
+		"more colors than screws allow": func(d: Dictionary) -> void: d["tiers"][0]["colors"] = [7, 7],
+		"a range of six": func(d: Dictionary) -> void: (d["sawtooth"]["ranges"][4][1] as Array).append(6),
+		"ranges not rising": func(d: Dictionary) -> void: d["sawtooth"]["ranges"][3][0] = 11,
 		"slack starts at 10": func(d: Dictionary) -> void: d["tray_par_slack"][0] = [10, 2],
 		"per screw 3.33": func(d: Dictionary) -> void: d["par_time"]["per_screw_s"]["easy"] = 3.33,
 		"no expert par": func(d: Dictionary) -> void: (d["par_time"]["per_screw_s"] as Dictionary).erase("expert"),
@@ -137,6 +170,25 @@ func test_15a_a_bad_tuning_file_is_caught_and_changes_nothing() -> void:
 		"unlock with both": func(d: Dictionary) -> void: d["unlocks"][2]["best_streak"] = 3,
 		"unlock bad id": func(d: Dictionary) -> void: d["unlocks"][2]["id"] = "Walnut",
 		"recent 11": func(d: Dictionary) -> void: d["recent_blueprints_excluded"] = 11,
+		"careless low above high": func(d: Dictionary) -> void: d["tiers"][0]["careless"] = [90, 45],
+		"careless above 100": func(d: Dictionary) -> void: d["tiers"][0]["careless"] = [0, 101],
+		"careless below 0": func(d: Dictionary) -> void: d["tiers"][0]["careless"] = [-5, 10],
+		"one ahead fraction": func(d: Dictionary) -> void: d["tiers"][4]["one_ahead"] = [35.5, 80],
+		"digger not a range": func(d: Dictionary) -> void: d["tiers"][4]["digger"] = 70,
+		"waves not a list": func(d: Dictionary) -> void: d["tiers"][0]["waves"] = 1,
+		"an empty wave plan": func(d: Dictionary) -> void: d["tiers"][0]["waves"] = [[]],
+		"a wave plan not a list": func(d: Dictionary) -> void: d["tiers"][0]["waves"] = [1],
+		"a wave of depth 0": func(d: Dictionary) -> void: d["tiers"][0]["waves"] = [[0]],
+		"a wave deeper than the tray": func(d: Dictionary) -> void: d["tiers"][4]["waves"] = [[4]],
+		"a fractional depth": func(d: Dictionary) -> void: d["tiers"][4]["waves"] = [[1.5]],
+		"seven waves": func(d: Dictionary) -> void: d["tiers"][0]["waves"] = [[1, 1, 1, 1, 1, 1, 1]],
+		"far 101": func(d: Dictionary) -> void: d["tiers"][7]["far"] = 101,
+		"far fraction": func(d: Dictionary) -> void: d["tiers"][7]["far"] = 50.5,
+		"first wave 0": func(d: Dictionary) -> void: d["tiers"][0]["first_wave"] = 0,
+		"first wave negative": func(d: Dictionary) -> void: d["tiers"][0]["first_wave"] = -1,
+		"first wave too late": func(d: Dictionary) -> void: d["tiers"][0]["first_wave"] = Tuning.MAX_FIRST_WAVE + 1,
+		"first wave fraction": func(d: Dictionary) -> void: d["tiers"][0]["first_wave"] = 1.5,
+		"first wave text": func(d: Dictionary) -> void: d["tiers"][0]["first_wave"] = "1",
 	}
 	for label: String in edits:
 		var d: Dictionary = good.duplicate(true)
@@ -153,7 +205,7 @@ func test_15a_a_bad_tuning_file_is_caught_and_changes_nothing() -> void:
 func _state() -> String:
 	var tiers := PackedStringArray()
 	for t: Tuning.TierSpec in Tuning.tiers:
-		tiers.append("%d %s %s %s %s %s %d %d %s %s" % [t.tier, t.group, t.screws, t.colors, t.layers, t.tray_uses, t.novice, t.tray, t.peak, t.skip])
+		tiers.append("%d %s %s %s %s %s %d %d %s %s %s %s %s %s %d %d" % [t.tier, t.group, t.screws, t.colors, t.layers, t.tray_uses, t.novice, t.tray, t.peak, t.skip, t.careless, t.one_ahead, t.digger, t.waves, t.far, t.first_wave])
 	return var_to_str([Tuning.gifts, Tuning.tray_size, Tuning.relaxed_tray, Tuning.open_boxes, Tuning.box_slots, Tuning.preview, Tuning.tutorial_levels, tiers, Tuning.sawtooth_steps, Tuning.sawtooth_bases, Tuning.sawtooth_ranges, Tuning.tray_par_slack, Tuning.par_base_s, Tuning.par_tenths, Tuning.par_round_s, Tuning.daily_tier, Tuning.daily_slack, Tuning.daily_group, Tuning.relaxed, Tuning.helpers, Tuning.unlocks, Tuning.modes_open_after_level, Tuning.recent_blueprints_excluded])
 
 
@@ -172,6 +224,58 @@ func test_6_8_a_tier_without_tray_peak_or_skip_keeps_the_old_meaning() -> void:
 	for t: Tuning.TierSpec in Tuning.tiers:
 		check_eq([t.tray, t.peak, t.skip.size()], [Tuning.tray_size, Vector2i(0, -1), 0], "tier %d" % t.tier)
 	check_eq([Tuning.gifts.size(), Tuning.relaxed_tray], [0, 0], "no gifts, no Relaxed tray of its own")
+
+
+func test_g11_a_tier_without_bands_or_waves_asks_for_none() -> void:
+	# A tier row written before version 8: no band for any test player, no wave plan (the
+	# generator colors it as version 7 did), no far tray colors.
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Tuning.PATH))
+	for row: Dictionary in d["tiers"]:
+		for key: String in ["careless", "one_ahead", "digger", "waves", "far"]:
+			row.erase(key)
+	var errors := PackedStringArray()
+	check(Tuning.load_text(JSON.stringify(d), errors), "loads: %s" % "; ".join(errors))
+	_changed = true
+	for t: Tuning.TierSpec in Tuning.tiers:
+		check_eq([t.careless, t.one_ahead, t.digger, t.waves.size(), t.far, t.has_bands()], [Vector2i(-1, -1), Vector2i(-1, -1), Vector2i(-1, -1), 0, 0, false], "tier %d" % t.tier)
+		check(not Generator.uses_waves(t.tier), "tier %d is made as version 7 made it" % t.tier)
+	# An empty list of plans is allowed and means the same.
+	var empty: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Tuning.PATH))
+	empty["tiers"][2]["waves"] = []
+	check(Tuning.load_text(JSON.stringify(empty), errors), "an empty plan list loads: %s" % "; ".join(errors))
+	check(not Generator.uses_waves(3) and Generator.uses_waves(4), "tier 3 has no waves, tier 4 has")
+	# The old fixture (version 6 numbers) loads too, with no bands or waves.
+	check(Tuning.load_text(FileAccess.get_file_as_string(FIXTURE), errors), "the fixture loads: %s" % "; ".join(errors))
+	for t: Tuning.TierSpec in Tuning.tiers:
+		check(not t.has_bands() and t.waves.is_empty(), "fixture tier %d: no bands, no waves" % t.tier)
+	# band() and copy().
+	_load_real()
+	var five := Tuning.tier(5)
+	check_eq([five.band(Solver.CARELESS), five.band(Solver.ONE_AHEAD), five.band(Solver.DIGGER)], [five.careless, five.one_ahead, five.digger], "band() by player")
+	var c := five.copy()
+	check_eq([c.careless, c.one_ahead, c.digger, c.waves, c.far, c.first_wave], [five.careless, five.one_ahead, five.digger, five.waves, five.far, five.first_wave], "copy() keeps the new fields")
+
+
+func test_g11_first_wave_is_optional_and_strict() -> void:
+	# The lead's "first_wave" (from the attempt profile): the screws taken before a tier's first
+	# wave may fire. Absent is 0, the designer's rule; present is a whole number from 1.
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Tuning.PATH))
+	for row: Dictionary in d["tiers"]:
+		row.erase("first_wave")
+	var errors := PackedStringArray()
+	check(Tuning.load_text(JSON.stringify(d), errors), "loads without it: %s" % "; ".join(errors))
+	_changed = true
+	for t: Tuning.TierSpec in Tuning.tiers:
+		check_eq(t.first_wave, 0, "tier %d: the designer's rule" % t.tier)
+	for i: int in 5:
+		d["tiers"][i]["first_wave"] = 1
+	d["tiers"][7]["first_wave"] = Tuning.MAX_FIRST_WAVE
+	check(Tuning.load_text(JSON.stringify(d), errors), "loads with it: %s" % "; ".join(errors))
+	var got := []
+	for t: Tuning.TierSpec in Tuning.tiers:
+		got.append(t.first_wave)
+	check_eq(got, [1, 1, 1, 1, 1, 0, 0, Tuning.MAX_FIRST_WAVE, 0, 0], "first_wave per tier")
+	check_eq(Tuning.tier(3).copy().first_wave, 1, "copy() keeps it")
 
 
 func test_6_8_fixture_trays_peaks_and_ranges() -> void:

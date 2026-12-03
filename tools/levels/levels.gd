@@ -25,20 +25,46 @@ extends SceneTree
 ##   --tuning=PATH        load this tuning file instead of data/tuning.json (to try data out)
 ##   --fallback-dir=DIR   where --fallback writes and reads the stored levels (default
 ##                        src/logic/fallback; use a folder under build/ with --tuning)
-## report.md has a table per tier, the daily and each Relaxed band (tray, peak asked, the
+##   --capability=K       instead of levels: for every tier and every blueprint that fits it
+##                        (also those its "skip" list leaves out), K levels with the blueprint
+##                        forced, into capability.md (how many are kept, attempts, time)
+##   --hints              instead of levels: the hints table's offline search (LevelHints) for
+##                        numbered levels --from to --to (from the first after the tutorial)
+##                        and --days dailies from --daily, trying up to --attempts=N attempts
+##                        each (default 1500). Several processes can share the work with
+##                        --part=P --parts=Q (P from 0): this one takes every Q-th level from
+##                        the P-th. Each level found goes as one line into
+##                        DIR/hints-P-of-Q.jsonl under --out as soon as it is found; levels any
+##                        file in DIR already answers for this version, data and budget are
+##                        skipped, so a stopped run picks up where it left off, under any split
+##   --hints-merge        with the same levels and --attempts: reads every .jsonl in --out and
+##                        writes the table to --hints-file (default src/logic/hints.json), with
+##                        a summary in DIR/hints.md; fails if a level is missing. The table
+##                        depends only on the levels, never on how the work was split
+##   --hints-file=PATH    the table --hints-merge writes, and the one the report loads instead
+##                        of the shipped one
+## report.md says how each level came (by hint, by search or from the stored pool) and has a
+## table per tier, the daily and each Relaxed band (tray, peak asked, the
 ## solution's own and the least peak, W, timing, attempts, fallbacks, tray uses, the novice's
-## taps and G9a, the last tray use and G9b, trap, pressure), a table per range of GDD 6.8, the
-## slowest levels, and a row per level. With the probe option, the forgiveness tables and the
-## wrong taps against each level's W (the tray less its least peak).
+## taps and G9a, the last tray use and G9b, trap, pressure), the test players' win shares
+## against each tier's bands (G11), the share of attempts each rule turned down, a table per
+## range of GDD 6.8, the slowest levels, and a row per level. A share a level was not measured
+## for (no band asked, or a Relaxed level) is measured for the report. With the probe option, the
+## forgiveness tables and the wrong taps against each level's W (the tray less its least peak).
 ## Exits with 1 if any level was not solved with a complete search, or a repeat differed.
 
 const GOLDEN_PATH := "res://tests/logic/golden_levels.json"
 const FALLBACK_DIR := "res://src/logic/fallback"
 const FALLBACK_ATTEMPTS := 160
-## The golden set (see golden_requests): three dailies and two Relaxed levels per band, besides
-## numbered levels.
+## The golden set (see golden_requests): three dailies, two Relaxed levels per band and the
+## stored levels of GOLDEN_STORED, besides numbered levels.
 const GOLDEN_DAILIES := [20261019, 20261020, 20270101]
 const GOLDEN_RELAXED := 2
+## Stored levels the golden set pins (see golden_requests): two numbered levels on different
+## tiers' pools, a daily and a Relaxed level on a Relaxed pool. Their keys start with
+## STORED_PREFIX.
+const GOLDEN_STORED := [[LevelData.NUMBERED, 52, ""], [LevelData.NUMBERED, 104, ""], [LevelData.DAILY, 20270101, ""], [LevelData.RELAXED, 1, "hard"]]
+const STORED_PREFIX := "stored:"
 ## Pixels per grid unit in the pictures.
 const SCALE := 2
 ## How many of the slowest levels the report names.
@@ -48,6 +74,10 @@ const PROBE_TRIALS := 8
 const PROBE_STATES := 200000
 const PROBE_SEED := 0x70726F62
 ## Plain colors for the pictures: the palette is the renderer's, so the report draws its own.
+## The capability table's seed stream (Generator.CAPABILITY_STREAM) and its default size.
+const CAPABILITY_K := 4
+## The hints table's offline budget per level, in attempts (see --hints).
+const HINT_ATTEMPTS := 1500
 const SCREW_COLORS := [Color("d1453b"), Color("e8b931"), Color("5ab4e5"), Color("2f5fb8"), Color("4caf50"), Color("9c5fc4"), Color("f08a3c"), Color("7a4e2d")]
 const WOOD := [Color("e3c08f"), Color("cfa671"), Color("b98d58"), Color("a37645"), Color("8b6236")]
 
@@ -63,8 +93,17 @@ func _main(args: PackedStringArray) -> int:
 		print("The catalog did not load cleanly (errors above).")
 	if opt["fallback-dir"] != FALLBACK_DIR and opt["fallback"] == 0 and not LevelCatalog.reload_fallback(opt["fallback-dir"]):
 		print("The stored levels in %s did not load." % opt["fallback-dir"])
+	if opt["hints"]:
+		return _hints(opt)
+	if opt["hints-merge"]:
+		return _hints_merge(opt)
+	if opt["hints-file"] != "":
+		LevelCatalog.load_hints(opt["hints-file"])
+	print("Hints table: %s" % LevelCatalog.hints_status)
 	var out_dir: String = opt["out"]
 	DirAccess.make_dir_recursive_absolute(out_dir.path_join("png"))
+	if opt["capability"] > 0:
+		return _capability(opt["capability"], out_dir)
 	var failed := 0
 	if opt["fallback"] > 0:
 		failed += _write_fallback(opt["fallback"], opt["fallback-dir"], opt["fallback-pools"])
@@ -100,25 +139,27 @@ func _main(args: PackedStringArray) -> int:
 
 
 func _options(args: PackedStringArray) -> Dictionary:
-	var opt := {"from": 1, "to": 100, "daily": "", "days": 1, "relaxed": 0, "out": "res://build/levels", "png": true, "repeat": false, "fallback": 0, "golden": false, "probe": false, "probe-trials": PROBE_TRIALS, "probe-states": PROBE_STATES, "tuning": Tuning.PATH, "fallback-dir": FALLBACK_DIR, "fallback-pools": "all"}
+	var opt := {"from": 1, "to": 100, "daily": "", "days": 1, "relaxed": 0, "out": "res://build/levels", "png": true, "repeat": false, "fallback": 0, "golden": false, "probe": false, "probe-trials": PROBE_TRIALS, "probe-states": PROBE_STATES, "tuning": Tuning.PATH, "fallback-dir": FALLBACK_DIR, "fallback-pools": "all", "capability": 0, "hints": false, "hints-merge": false, "attempts": HINT_ATTEMPTS, "part": 0, "parts": 1, "hints-file": ""}
 	for a: String in args:
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		var key := kv[0]
 		var value := kv[1] if kv.size() > 1 else ""
 		match key:
-			"from", "to", "days", "relaxed", "fallback", "probe-trials", "probe-states":
+			"from", "to", "days", "relaxed", "fallback", "probe-trials", "probe-states", "attempts", "part", "parts":
 				opt[key] = value.to_int()
-			"daily", "out", "tuning", "fallback-dir", "fallback-pools":
+			"capability":
+				opt[key] = value.to_int() if value != "" else CAPABILITY_K
+			"daily", "out", "tuning", "fallback-dir", "fallback-pools", "hints-file":
 				opt[key] = value
 			"no-png":
 				opt["png"] = false
-			"repeat", "golden", "probe":
+			"repeat", "golden", "probe", "hints", "hints-merge":
 				opt[key] = true
 			_:
 				print("Unknown option ", a)
-	for k: String in ["out", "tuning", "fallback-dir"]:
+	for k: String in ["out", "tuning", "fallback-dir", "hints-file"]:
 		var path: String = opt[k]
-		if not path.begins_with("res://") and not path.is_absolute_path():
+		if path != "" and not path.begins_with("res://") and not path.is_absolute_path():
 			opt[k] = "res://" + path
 	return opt
 
@@ -178,6 +219,7 @@ func _row(req: Array, g: GeneratedLevel) -> Dictionary:
 	var asked := 0 if level.kind == LevelData.TUTORIAL else plan.peak
 	var budget: int = Generator.MAX_STATES[clampi(level.tier, 1, 10) - 1] * 2
 	var least := Generator.least_peak(level, g.solve, asked if not g.fell_back else 0, budget)
+	var shares := _player_shares(g)
 	var group := "tier %d" % level.tier
 	if level.kind == LevelData.DAILY:
 		group = "daily"
@@ -204,8 +246,17 @@ func _row(req: Array, g: GeneratedLevel) -> Dictionary:
 		"last_tray": g.solve.last_tray_use,
 		"g9b": Generator.late_tray(level, g.solve),
 		"trap": g.solve.trap,
+		"careless": shares[Solver.CARELESS],
+		"one_ahead": shares[Solver.ONE_AHEAD],
+		"digger": shares[Solver.DIGGER],
+		"in_bands": _in_bands(level, shares),
 		"attempts": g.attempts,
+		"attempt": g.attempt,
+		"waves": g.waves,
+		"reasons": g.reason_counts(),
 		"fell_back": g.fell_back,
+		"source": "stored" if g.fell_back else ("hint" if g.by_hint else "search"),
+		"hint": g.hint,
 		"gen_ms": g.gen_ms,
 		"solve_ms": g.solve.ms,
 		"states": g.solve.states,
@@ -235,6 +286,7 @@ func _report(rows: Array[Dictionary], opt: Dictionary, total_ms: int) -> String:
 	lines.append("")
 	lines.append("## Timing and acceptance per tier")
 	lines.append("")
+	lines.append_array(_waves_table())
 	lines.append("G9 (GDD 6.4.1) is required on tiers %s for G9a (novice taps at least ceil(screws / %d)) and %s for G9b (last tray use after the first third); elsewhere it is only measured." % [_tier_list(Generator.SURVIVAL_TIERS), Generator.SURVIVAL_DIVISOR, _tier_list(Generator.LATE_TRAY_TIERS)])
 	lines.append("")
 	lines.append("G10 (GDD 6.8): each tier's tray and least peak tray load. Peak: the one asked for / the solution's own (median) / the least over every solution (median, range). W, the wrong taps the tray can take at its tightest moment: the tray less the least peak.")
@@ -296,11 +348,25 @@ func _report(rows: Array[Dictionary], opt: Dictionary, total_ms: int) -> String:
 		var peak_text := "%s / %d / %d (%d to %d)" % [str(asked[0]) if asked[0] == asked[-1] else "%d to %d" % [asked[0], asked[-1]], _median(sol_peaks), _median(leasts), leasts[0], leasts[-1]]
 		lines.append("| %s | %d | %s | %s | %d (%d to %d) | %d / %d / %d | %d | %d / %d | %d | %d / %d | %d (%d%%) | %s | %d | %d / %d | %d | %d / %d | %d | %.2f | %s |" % [label, group.size(), tray_text, peak_text, _median(ws), ws[0], ws[-1], _median(gen), _pct(gen, 0.95), gen[-1], solve[-1], _median(states), states[-1], all_states[-1], _median(attempts), attempts[-1], fell, int(round(100.0 * fell / group.size())), ", ".join(fewest_text), lose, _median(taps), taps[0], g9a, _median(last_tray), last_tray[-1], g9b, trap / group.size(), ", ".join(pressure_text)])
 	lines.append("")
+	lines.append_array(_players_table(rows, labels))
+	lines.append_array(_reasons_table(rows, labels))
 	lines.append_array(_range_table(rows))
 	var gen_all := _values(rows, "gen_ms")
 	lines.append("")
 	if not gen_all.is_empty():
 		lines.append("All %d levels: generation median %d ms, 95th percentile %d ms, worst %d ms." % [rows.size(), _median(gen_all), _pct(gen_all, 0.95), gen_all[-1]])
+		lines.append("")
+		lines.append("Hints table: %s." % LevelCatalog.hints_status)
+		lines.append("")
+		for source: String in ["hint", "search", "stored"]:
+			var those: Array[Dictionary] = []
+			for r: Dictionary in rows:
+				if r["source"] == source:
+					those.append(r)
+			if not those.is_empty():
+				var ms := _values(those, "gen_ms")
+				lines.append("- Levels %s: %d, generation median %d ms, 95th percentile %d ms, worst %d ms." % [{"hint": "by hint", "search": "by search", "stored": "from the stored pool"}[source], those.size(), _median(ms), _pct(ms, 0.95), ms[-1]])
+		lines.append("")
 		var slow := rows.duplicate()
 		slow.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["gen_ms"]) > int(b["gen_ms"]) if a["gen_ms"] != b["gen_ms"] else str(a["key"]) < str(b["key"]))
 		var slow_text := PackedStringArray()
@@ -323,10 +389,17 @@ func _report(rows: Array[Dictionary], opt: Dictionary, total_ms: int) -> String:
 	lines.append("")
 	lines.append("Novice taps: the taps the novice makes before the level is lost (all of them when it wins), with G9a's need in brackets. Last tray use: the tap number of the solution's last tray use, of the screws (0: none).")
 	lines.append("")
-	lines.append("| Level | Kind | Tier | Blueprint | Variation | Screws | Colors | Layers | Covered % | First tap fits a box (G5) | Fewest tray uses | Tray par | Tray | Peak asked / solution / least | W | Novice | Novice taps (need) | Last tray use | Trap | Attempts | Fallback | Generation ms | Solve ms | States | Turned down | Picture |")
-	lines.append("|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|")
+	lines.append("Careless, one ahead, digger: the test players' win shares (G11), with \"out\" where a share is outside the tier's band. Attempt: the index of the attempt kept (version 8). Waves: the plan and what the walk built. Came: by hint (the hints table's attempt, made alone), by search, or stored (the fallback pool); a hint that was not kept says so.")
+	lines.append("")
+	lines.append("| Level | Kind | Tier | Blueprint | Variation | Screws | Colors | Layers | Covered % | First tap fits a box (G5) | Fewest tray uses | Tray par | Tray | Peak asked / solution / least | W | Novice | Novice taps (need) | Last tray use | Trap | Careless | One ahead | Digger | Attempts | Attempt kept | Waves | Came | Fallback | Generation ms | Solve ms | States | Turned down | Picture |")
+	lines.append("|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|")
 	for r: Dictionary in rows:
-		lines.append("| %s | %s | %d | %s | %s | %d | %d | %d | %d | %s | %d | %d | %d | %d / %d / %s | %d | %s | %d (%d)%s | %d of %d%s | %.2f | %d | %s | %d | %d | %d | %s | %s |" % [r["key"], r["kind"], r["tier"], r["blueprint"], r["variation"], r["screws"], r["colors"], r["layers"], r["covered"], "yes" if r["g5"] else "NO", r["fewest"], r["tray_par"], r["tray"], r["peak"], r["sol_peak"], str(r["least_peak"]) if int(r["least_peak"]) >= 0 else "not proven", r["w"], r["novice"], r["novice_taps"], r["need"], "" if r["g9a"] else " short", r["last_tray"], r["screws"], "" if r["g9b"] else " early", r["trap"], r["attempts"], "yes" if r["fell_back"] else "", r["gen_ms"], r["solve_ms"], r["states"], r["rejections"], "png/%s.png" % str(r["key"]).replace(":", "-")])
+		var tier_spec := Tuning.tier(clampi(int(r["tier"]), 1, Tuning.tiers.size()))
+		var share_cells := PackedStringArray()
+		for p: int in Solver.PLAYER_NAMES.size():
+			var share: float = r[["careless", "one_ahead", "digger"][p]]
+			share_cells.append(_share_text(share) + ("" if _share_in(share, tier_spec.band(p)) or r["kind"] == "relaxed" else " out"))
+		lines.append("| %s | %s | %d | %s | %s | %d | %d | %d | %d | %s | %d | %d | %d | %d / %d / %s | %d | %s | %d (%d)%s | %d of %d%s | %.2f | %s | %d | %s | %s | %s | %s | %d | %d | %d | %s | %s |" % [r["key"], r["kind"], r["tier"], r["blueprint"], r["variation"], r["screws"], r["colors"], r["layers"], r["covered"], "yes" if r["g5"] else "NO", r["fewest"], r["tray_par"], r["tray"], r["peak"], r["sol_peak"], str(r["least_peak"]) if int(r["least_peak"]) >= 0 else "not proven", r["w"], r["novice"], r["novice_taps"], r["need"], "" if r["g9a"] else " short", r["last_tray"], r["screws"], "" if r["g9b"] else " early", r["trap"], " | ".join(share_cells), r["attempts"], str(r["attempt"]) if int(r["attempt"]) >= 0 else "", str(r["waves"]).replace("|", "/"), _came_text(r), "yes" if r["fell_back"] else "", r["gen_ms"], r["solve_ms"], r["states"], r["rejections"], "png/%s.png" % str(r["key"]).replace(":", "-")])
 	if opt["probe"]:
 		lines.append_array(_probe_levels(rows))
 	return "\n".join(lines) + "\n"
@@ -404,9 +477,9 @@ func _range_table(rows: Array[Dictionary]) -> PackedStringArray:
 	var lines := PackedStringArray()
 	lines.append("Numbered levels per range (GDD 6.8):")
 	lines.append("")
-	lines.append("| Levels | Levels made | Fell back | Generation ms (median / 95th / worst) | Tray | Peak asked | Least peak (median, range) | W (median, range) |")
-	lines.append("|-|-|-|-|-|-|-|-|")
-	for span: Vector2i in [Vector2i(1, 8), Vector2i(9, 11), Vector2i(12, 15), Vector2i(16, 20), Vector2i(21, 49), Vector2i(50, 99), Vector2i(100, 1 << 30)]:
+	lines.append("| Levels | Levels made | By hint / search / stored | Fell back | Generation ms (median / 95th / worst) | Tray | Peak asked | Least peak (median, range) | W (median, range) | Careless wins % (median [25th to 75th]) | One ahead wins % | Digger wins % | Inside every band |")
+	lines.append("|-|-|-|-|-|-|-|-|-|-|-|-|-|")
+	for span: Vector2i in _ranges():
 		var group: Array[Dictionary] = []
 		for r: Dictionary in rows:
 			if r["numbered"] and int(r["number"]) >= span.x and int(r["number"]) <= span.y:
@@ -414,16 +487,231 @@ func _range_table(rows: Array[Dictionary]) -> PackedStringArray:
 		if group.is_empty():
 			continue
 		var fell := 0
+		var came := {"hint": 0, "search": 0, "stored": 0}
 		for r: Dictionary in group:
 			fell += 1 if r["fell_back"] else 0
+			came[r["source"]] = int(came[r["source"]]) + 1
 		var gen := _values(group, "gen_ms")
 		var trays := _values(group, "tray")
 		var asked := _values(group, "peak")
 		var leasts := _values(group, "least_peak")
 		var ws := _values(group, "w")
-		lines.append("| %s | %d | %d (%d%%) | %d / %d / %d | %s | %s | %d (%d to %d) | %d (%d to %d) |" % ["%d on" % span.x if span.y > 100000 else "%d to %d" % [span.x, span.y], group.size(), fell, int(round(100.0 * fell / group.size())), _median(gen), _pct(gen, 0.95), gen[-1], _span_text(trays), _span_text(asked), _median(leasts), leasts[0], leasts[-1], _median(ws), ws[0], ws[-1]])
+		var inside := 0
+		for r: Dictionary in group:
+			inside += 1 if r["in_bands"] else 0
+		lines.append("| %s | %d | %d / %d / %d | %d (%d%%) | %d / %d / %d | %s | %s | %d (%d to %d) | %d (%d to %d) | %s | %s | %s | %d of %d |" % ["%d on" % span.x if span.y > 100000 else "%d to %d" % [span.x, span.y], group.size(), came["hint"], came["search"], came["stored"], fell, int(round(100.0 * fell / group.size())), _median(gen), _pct(gen, 0.95), gen[-1], _span_text(trays), _span_text(asked), _median(leasts), leasts[0], leasts[-1], _median(ws), ws[0], ws[-1], _spread_text(_floats(group, "careless")), _spread_text(_floats(group, "one_ahead")), _spread_text(_floats(group, "digger")), inside, group.size()])
 	lines.append("")
 	return lines
+
+
+## The ranges of numbered levels the range table groups: the tutorial, then the schedule's
+## ranges (Tuning.sawtooth_ranges) or, in the steps and bases form, its bases.
+func _ranges() -> Array[Vector2i]:
+	var out: Array[Vector2i] = [Vector2i(1, Tuning.tutorial_levels)]
+	var starts := PackedInt32Array()
+	for entry: Array in Tuning.sawtooth_ranges:
+		starts.append(int(entry[0]))
+	if starts.is_empty():
+		for base: Vector2i in Tuning.sawtooth_bases:
+			starts.append(base.x)
+	for i: int in starts.size():
+		out.append(Vector2i(starts[i], starts[i + 1] - 1 if i + 1 < starts.size() else 1 << 30))
+	return out
+
+
+## The test players' win shares in a level (Solver.CARELESS and the others): the ones its
+## generation measured, and the rest measured here (report only).
+func _player_shares(g: GeneratedLevel) -> Array[float]:
+	var out: Array[float] = [1.0 - g.solve.trap if g.solve.trap >= 0.0 else -1.0, g.solve.one_ahead, g.solve.digger]
+	var solver: Solver = null
+	for p: int in out.size():
+		if out[p] < 0.0:
+			if solver == null:
+				solver = Solver.prepared(g.level)
+			out[p] = solver.share(p) if solver != null else -1.0
+	return out
+
+
+## True if every share a level's tier has a band for is inside it (G11); Relaxed levels and
+## tutorials have none.
+func _in_bands(level: LevelData, shares: Array[float]) -> bool:
+	if level.kind == LevelData.RELAXED or level.kind == LevelData.TUTORIAL:
+		return true
+	var spec := Tuning.tier(clampi(level.tier, 1, Tuning.tiers.size()))
+	for p: int in shares.size():
+		if not _share_in(shares[p], spec.band(p)):
+			return false
+	return true
+
+
+## A share against a band in whole percents, as G11 checks it (no band: inside).
+func _share_in(share: float, band: Vector2i) -> bool:
+	if band.x < 0:
+		return true
+	var percent := share * 100.0
+	return percent >= band.x - 0.001 and percent <= band.y + 0.001
+
+
+func _floats(rows: Array[Dictionary], key: String) -> Array[float]:
+	var out: Array[float] = []
+	for r: Dictionary in rows:
+		out.append(float(r[key]))
+	return out
+
+
+## Per tier, the daily and each Relaxed band: the test players' win shares beside the trap, and
+## each tier's bands (G11).
+func _players_table(rows: Array[Dictionary], labels: Array[String]) -> PackedStringArray:
+	var lines := PackedStringArray()
+	lines.append("Test players (G11): each player's win share, median [25th to 75th percentile] in percent, and the tier's band. Careless is 1 less the trap. Inside: levels with every share in its band.")
+	lines.append("")
+	lines.append("| Group | Levels | Careless band | Careless wins | One ahead band | One ahead wins | Digger band | Digger wins | Trap (mean) | Inside every band |")
+	lines.append("|-|-|-|-|-|-|-|-|-|-|")
+	for label: String in labels:
+		var group: Array[Dictionary] = []
+		for r: Dictionary in rows:
+			if r["group"] == label:
+				group.append(r)
+		if group.is_empty():
+			continue
+		var spec := Tuning.tier(clampi(int(group[0]["tier"]), 1, Tuning.tiers.size()))
+		var relaxed := label.begins_with("relaxed")
+		var inside := 0
+		var trap := 0.0
+		for r: Dictionary in group:
+			inside += 1 if r["in_bands"] else 0
+			trap += float(r["trap"])
+		var bands := PackedStringArray()
+		for p: int in 3:
+			var band := spec.band(p)
+			bands.append("none" if band.x < 0 or relaxed else "%d to %d" % [band.x, band.y])
+		lines.append("| %s | %d | %s | %s | %s | %s | %s | %s | %.2f | %d of %d |" % [label, group.size(), bands[0], _spread_text(_floats(group, "careless")), bands[1], _spread_text(_floats(group, "one_ahead")), bands[2], _spread_text(_floats(group, "digger")), trap / group.size(), inside, group.size()])
+	lines.append("")
+	return lines
+
+
+## Per tier, the daily and each Relaxed band: of all attempts, the share each rule turned down
+## (GeneratedLevel.REASONS), in percent; reasons that turned none down are left out.
+func _reasons_table(rows: Array[Dictionary], labels: Array[String]) -> PackedStringArray:
+	var lines := PackedStringArray()
+	var used := PackedInt32Array()
+	used.resize(GeneratedLevel.REASONS.size())
+	for r: Dictionary in rows:
+		var counts: PackedInt32Array = r["reasons"]
+		for i: int in counts.size():
+			used[i] += counts[i]
+	var columns := PackedInt32Array()
+	for i: int in used.size():
+		if used[i] > 0:
+			columns.append(i)
+	lines.append("Attempts turned down, per rule: the share of all attempts in percent (an attempt counts once, for the first rule it failed).")
+	lines.append("")
+	var head := PackedStringArray(["Group", "Attempts", "Kept"])
+	for i: int in columns:
+		head.append(GeneratedLevel.REASONS[i])
+	lines.append("| " + " | ".join(head) + " |")
+	lines.append("|" + "-|".repeat(head.size()))
+	for label: String in labels:
+		var attempts := 0
+		var kept := 0
+		var sums := PackedInt32Array()
+		sums.resize(GeneratedLevel.REASONS.size())
+		var any := false
+		for r: Dictionary in rows:
+			if r["group"] != label:
+				continue
+			any = true
+			attempts += int(r["attempts"])
+			kept += 0 if r["fell_back"] else 1
+			var counts: PackedInt32Array = r["reasons"]
+			for i: int in counts.size():
+				sums[i] += counts[i]
+		if not any:
+			continue
+		var cells := PackedStringArray([label, str(attempts), "%d%%" % int(round(100.0 * kept / maxi(attempts, 1)))])
+		for i: int in columns:
+			cells.append("%d%%" % int(round(100.0 * sums[i] / maxi(attempts, 1))))
+		lines.append("| " + " | ".join(cells) + " |")
+	lines.append("")
+	return lines
+
+
+## The capability table: for every tier and every blueprint that fits the tier's screws, layers
+## and cover (also those its skip list leaves out), k levels with that blueprint forced, from
+## Generator.CAPABILITY_STREAM. Writes capability.md into out_dir; returns 0.
+func _capability(k: int, out_dir: String) -> int:
+	var started := Time.get_ticks_msec()
+	var lines := PackedStringArray()
+	lines.append("# Capability")
+	lines.append("")
+	lines.append("Generator version %d. For every tier and every blueprint that fits it, %d levels with the blueprint forced (seeds from Generator.CAPABILITY_STREAM), each with the tier's attempt budget. Kept: levels kept of %d. Attempts: the median attempt number of the levels kept. Times are this PC's." % [Generator.GENERATOR_VERSION, k, k])
+	lines.append("")
+	var summary := PackedStringArray()
+	for t: int in range(1, Tuning.tiers.size() + 1):
+		var spec := Tuning.tier(t)
+		var open := spec.copy()
+		open.skip = PackedStringArray()
+		lines.append("## Tier %d" % t)
+		lines.append("")
+		lines.append("| Blueprint | Skipped now | Kept | Attempts (median) | ms (median / worst) | Turned down most by |")
+		lines.append("|-|-|-|-|-|-|")
+		var never := PackedStringArray()
+		var kept_all := 0
+		var made_all := 0
+		var ms_all := PackedInt32Array()
+		for b: int in LevelCatalog.blueprints.size():
+			var bp := LevelCatalog.blueprints[b]
+			if not LevelCatalog.suits_tier(bp, open):
+				continue
+			var kept := 0
+			var attempts := PackedInt32Array()
+			var ms := PackedInt32Array()
+			var sums := PackedInt32Array()
+			sums.resize(GeneratedLevel.REASONS.size())
+			for i: int in k:
+				var g := Generator.make_forced(t, b, Seeds.derive(Generator.CAPABILITY_STREAM, t * 1000 + b, i))
+				ms.append(g.gen_ms)
+				ms_all.append(g.gen_ms)
+				if g.level != null:
+					kept += 1
+					attempts.append(g.attempt + 1)
+				var counts := g.reason_counts()
+				for j: int in counts.size():
+					sums[j] += counts[j]
+			attempts.sort()
+			ms.sort()
+			kept_all += kept
+			made_all += k
+			if kept == 0:
+				never.append(bp.id)
+			var top := PackedStringArray()
+			for round_i: int in 2:
+				var best := -1
+				for j: int in sums.size():
+					if sums[j] > 0 and (best < 0 or sums[j] > sums[best]):
+						best = j
+				if best >= 0:
+					top.append("%s %d" % [GeneratedLevel.REASONS[best], sums[best]])
+					sums[best] = 0
+			lines.append("| %s | %s | %d of %d | %s | %d / %d | %s |" % [bp.id, "yes" if spec.skip.has(bp.id) else "", kept, k, str(_median(attempts)) if not attempts.is_empty() else "-", _median(ms), ms[-1], ", ".join(top)])
+			print("capability tier %d %s: %d of %d kept, ms median %d" % [t, bp.id, kept, k, _median(ms)])
+		ms_all.sort()
+		lines.append("")
+		lines.append("Tier %d: %d of %d kept; ms median %d, 95th %d, worst %d. Kept none: %s." % [t, kept_all, made_all, _median(ms_all), _pct(ms_all, 0.95), ms_all[-1] if not ms_all.is_empty() else 0, ", ".join(never) if not never.is_empty() else "none"])
+		lines.append("")
+		summary.append("| %d | %d of %d | %d / %d / %d | %s | %s |" % [t, kept_all, made_all, _median(ms_all), _pct(ms_all, 0.95), ms_all[-1] if not ms_all.is_empty() else 0, ", ".join(never) if not never.is_empty() else "none", ", ".join(spec.skip) if not spec.skip.is_empty() else "none"])
+	lines.append("## Summary")
+	lines.append("")
+	lines.append("| Tier | Kept | ms (median / 95th / worst) | Blueprints that kept none | Skip list now |")
+	lines.append("|-|-|-|-|-|")
+	lines.append_array(summary)
+	lines.append("")
+	lines.append("Made in %d s." % ((Time.get_ticks_msec() - started) / 1000))
+	var file := FileAccess.open(out_dir.path_join("capability.md"), FileAccess.WRITE)
+	file.store_string("\n".join(lines) + "\n")
+	file.close()
+	print("Wrote %s." % out_dir.path_join("capability.md"))
+	return 0
 
 
 ## "3", or "3 to 5" for sorted values that differ.
@@ -722,6 +1010,8 @@ func _write_pool(t: int, count: int, relaxed: bool, path: String) -> int:
 				"last_tray_use": g.solve.last_tray_use,
 				"peak_tray": g.solve.peak_tray,
 				"trap": g.solve.trap,
+				"one_ahead": g.solve.one_ahead,
+				"digger": g.solve.digger,
 				"solution": Array(g.solve.solution),
 				"variation": g.variation,
 			},
@@ -746,8 +1036,16 @@ func _write_golden() -> bool:
 		return false
 	var levels := []
 	for req: Array in golden_requests():
-		var g := LevelCatalog.get_level(req[0], req[1], req[2])
-		levels.append({"key": LevelPrefetcher.key_for(req[0], req[1], req[2]), "fingerprint": g.level.fingerprint(), "tier": g.level.tier, "fell_back": g.fell_back, "pressure": g.pressure})
+		var key := LevelPrefetcher.key_for(req[0], req[1], req[2])
+		var g: GeneratedLevel
+		if req.size() > 3 and req[3] == true:
+			# The stored level the request would hand out if it fell back (the pools and the pick).
+			g = GeneratedLevel.new()
+			Generator._fall_back(Generator.plan_for(req[0], req[1], req[2]), g)
+			key = STORED_PREFIX + key
+		else:
+			g = LevelCatalog.get_level(req[0], req[1], req[2])
+		levels.append({"key": key, "fingerprint": g.level.fingerprint(), "tier": g.level.tier, "fell_back": g.fell_back, "pressure": g.pressure})
 	var file := FileAccess.open(GOLDEN_PATH, FileAccess.WRITE)
 	file.store_string(JSON.stringify({"generator_version": Generator.GENERATOR_VERSION, "levels": levels}, "  ") + "\n")
 	file.close()
@@ -755,25 +1053,24 @@ func _write_golden() -> bool:
 	return true
 
 
-## Numbered 9 to 40, a spread of 50 to 160 (tiers 7 to 10, with deep openings, and the first
-## levels there that fall back), three dailies and two Relaxed levels per band.
+## Numbered 9 to 40, a spread of 50 to 160 (five fixed levels, and the first level from 50 of
+## each of tiers 7 to 10 they leave out), three dailies, two Relaxed levels per band, and the
+## stored levels a few requests would hand out if they fell back (GOLDEN_STORED; marked with a
+## fourth entry, true). Since the hints table, no numbered level up to its end falls back, so
+## the stored levels are pinned directly.
 func golden_requests() -> Array[Array]:
 	var out: Array[Array] = []
 	for n: int in range(9, 41):
 		out.append([LevelData.NUMBERED, n, ""])
 	var picked := PackedInt32Array([52, 54, 101, 104, 155])
-	var fallbacks := 0
-	var deep := 0
-	for n: int in range(50, 161):
-		if fallbacks >= 2 and deep >= 1:
-			break
-		var g := LevelCatalog.get_level(LevelData.NUMBERED, n, "")
-		if g.fell_back and fallbacks < 2 and not picked.has(n):
-			picked.append(n)
-			fallbacks += 1
-		elif g.pressure >= 2 and g.pressure % 2 == 0 and deep < 1 and not picked.has(n):
-			picked.append(n)
-			deep += 1
+	for t: int in range(7, 11):
+		var covered := false
+		for n: int in picked:
+			covered = covered or Tuning.tier_for_level(n) == t
+		for n: int in range(50, 161):
+			if not covered and Tuning.tier_for_level(n) == t:
+				picked.append(n)
+				covered = true
 	picked.sort()
 	for n: int in picked:
 		out.append([LevelData.NUMBERED, n, ""])
@@ -782,4 +1079,231 @@ func golden_requests() -> Array[Array]:
 	for band: String in ["easy", "medium", "hard"]:
 		for i: int in GOLDEN_RELAXED:
 			out.append([LevelData.RELAXED, i, band])
+	for req: Array in GOLDEN_STORED:
+		out.append([req[0], req[1], req[2], true])
+	return out
+
+
+## Each tier's waves coloring settings from the tuning: its plans (dig depths per wave), when
+## the first wave may fire, and how often the tray colors come from far down the queue.
+func _waves_table() -> PackedStringArray:
+	var lines := PackedStringArray()
+	lines.append("Waves per tier (version 8). First wave: the screws taken before the first wave may fire; \"rule\" is the designer's (at least %d, and a single wave not before a third of the screws)." % Generator.FIRST_WAVE)
+	lines.append("")
+	lines.append("| Tier | Plans | First wave | Far |")
+	lines.append("|-|-|-|-|")
+	for t: int in range(1, Tuning.tiers.size() + 1):
+		var spec := Tuning.tier(t)
+		var plans := PackedStringArray()
+		for depths: PackedInt32Array in spec.waves:
+			plans.append(str(Array(depths)))
+		lines.append("| %d | %s | %s | %d%% |" % [t, " ".join(plans) if not plans.is_empty() else "none (version 7)", str(spec.first_wave) if spec.first_wave > 0 else "rule", spec.far])
+	lines.append("")
+	return lines
+
+
+## How a level came, for the per level table.
+func _came_text(r: Dictionary) -> String:
+	var hint: int = r["hint"]
+	match str(r["source"]):
+		"hint":
+			return "by hint"
+		"search":
+			return "by search (hint %d not kept)" % hint if hint >= 0 else "by search"
+	return "stored (hint: none found)" if hint == LevelHints.NOT_FOUND else "stored"
+
+
+## [kind, number] for every level the hints table covers: numbered --from (at least the first
+## after the tutorial) to --to, then --days dailies from --daily.
+func _hint_requests(opt: Dictionary) -> Array[Array]:
+	var out: Array[Array] = []
+	for n: int in range(maxi(int(opt["from"]), Tuning.tutorial_levels + 1), int(opt["to"]) + 1):
+		out.append([LevelData.NUMBERED, n])
+	var daily: String = opt["daily"]
+	if daily != "":
+		var parts := daily.split("-")
+		var y := parts[0].to_int()
+		var m := parts[1].to_int()
+		var d := parts[2].to_int()
+		for _i: int in opt["days"]:
+			out.append([LevelData.DAILY, y * 10000 + m * 100 + d])
+			var next := _next_day(y, m, d)
+			y = next[0]
+			m = next[1]
+			d = next[2]
+	return out
+
+
+## --hints: this part's share of the offline search (see the options at the top).
+func _hints(opt: Dictionary) -> int:
+	var dir: String = opt["out"]
+	DirAccess.make_dir_recursive_absolute(dir)
+	var budget: int = opt["attempts"]
+	var parts: int = maxi(1, int(opt["parts"]))
+	var part: int = opt["part"]
+	if part < 0 or part >= parts or budget < 1:
+		print("--part must be from 0 to --parts - 1, and --attempts at least 1")
+		return 1
+	var fingerprint := LevelCatalog.data_fingerprint()
+	var known: Dictionary = _hint_lines(dir, budget, fingerprint)[0]
+	var work := _hint_requests(opt)
+	var path := dir.path_join("hints-%d-of-%d.jsonl" % [part, parts])
+	var file := FileAccess.open(path, FileAccess.READ_WRITE) if FileAccess.file_exists(path) else FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		print("Could not write %s" % path)
+		return 1
+	file.seek_end()
+	var made := 0
+	var skipped := 0
+	var started := Time.get_ticks_msec()
+	for k: int in work.size():
+		if k % parts != part:
+			continue
+		var req: Array = work[k]
+		var key := LevelPrefetcher.key_for(req[0], req[1], "")
+		if known.has(key):
+			skipped += 1
+			continue
+		var t0 := Time.get_ticks_msec()
+		var plan := Generator.plan_for(req[0], req[1], "")
+		var hint := Generator.first_kept(plan, budget)
+		var ms := Time.get_ticks_msec() - t0
+		file.store_line(JSON.stringify({"key": key, "hint": hint, "attempts": budget, "ms": ms, "tier": plan.tier, "generator_version": Generator.GENERATOR_VERSION, "fingerprint": fingerprint}, "", true))
+		file.flush()
+		made += 1
+		print("%s tier %d: %s in %d ms" % [key, plan.tier, "attempt %d" % hint if hint >= 0 else ("none of %d" % budget if hint == LevelHints.NOT_FOUND else "no hint"), ms])
+	file.close()
+	print("Part %d of %d: %d levels searched, %d already known, in %d s." % [part, parts, made, skipped, (Time.get_ticks_msec() - started) / 1000])
+	return 0
+
+
+## The lines of every .jsonl in dir that hold for this version, data and budget: [key to line,
+## problems]. A found hint holds for any budget above it; NOT_FOUND only for a budget at most the
+## one it was searched with. A line cut short (a run stopped while writing) is skipped. Two
+## lines that hold but disagree are a problem (it should never happen: an attempt is a pure
+## function).
+func _hint_lines(dir: String, budget: int, fingerprint: String) -> Array:
+	var out := {}
+	var problems := PackedStringArray()
+	if not DirAccess.dir_exists_absolute(dir):
+		return [out, problems]
+	var names := Array(DirAccess.get_files_at(dir))
+	names.sort()
+	for name: String in names:
+		if not name.ends_with(".jsonl"):
+			continue
+		for text: String in FileAccess.get_file_as_string(dir.path_join(name)).split("\n", false):
+			var v: Variant = JSON.parse_string(text)
+			if not v is Dictionary:
+				continue
+			var line: Dictionary = v
+			if int(line.get("generator_version", -1)) != Generator.GENERATOR_VERSION or str(line.get("fingerprint", "")) != fingerprint:
+				continue
+			var hint := int(line.get("hint", LevelHints.NONE - 1))
+			var searched := int(line.get("attempts", 0))
+			if not ((hint >= 0 and hint < budget) or (hint == LevelHints.NOT_FOUND and searched >= budget) or hint == LevelHints.NONE):
+				continue
+			var key := str(line.get("key", ""))
+			if out.has(key) and int((out[key] as Dictionary)["hint"]) != hint:
+				problems.append("%s: hints %d and %d" % [key, int((out[key] as Dictionary)["hint"]), hint])
+			out[key] = line
+	return [out, problems]
+
+
+## --hints-merge: the table from the parts' lines, and a summary.
+func _hints_merge(opt: Dictionary) -> int:
+	var dir: String = opt["out"]
+	var budget: int = opt["attempts"]
+	var fingerprint := LevelCatalog.data_fingerprint()
+	var got := _hint_lines(dir, budget, fingerprint)
+	var lines: Dictionary = got[0]
+	var problems: PackedStringArray = got[1]
+	var table := LevelHints.new()
+	table.generator_version = Generator.GENERATOR_VERSION
+	table.fingerprint = fingerprint
+	table.attempts = budget
+	var used: Array[Dictionary] = []
+	for req: Array in _hint_requests(opt):
+		var key := LevelPrefetcher.key_for(req[0], req[1], "")
+		if not lines.has(key):
+			problems.append("%s: not searched yet" % key)
+			continue
+		var line: Dictionary = lines[key]
+		used.append(line)
+		var hint := int(line["hint"])
+		if req[0] == LevelData.NUMBERED:
+			if table.numbered.is_empty():
+				table.numbered_from = req[1]
+			table.numbered.append(hint)
+		else:
+			if table.daily.is_empty():
+				table.daily_from = req[1]
+			table.daily.append(hint)
+	if not problems.is_empty():
+		for p: String in problems.slice(0, 20):
+			print(p)
+		print("%d problems; no table written." % problems.size())
+		return 1
+	var path: String = opt["hints-file"] if opt["hints-file"] != "" else LevelCatalog.HINTS_PATH
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		print("Could not write %s" % path)
+		return 1
+	file.store_string(table.to_json())
+	file.close()
+	var summary := _hints_summary(used, budget)
+	var md := FileAccess.open(dir.path_join("hints.md"), FileAccess.WRITE)
+	md.store_string("\n".join(summary) + "\n")
+	md.close()
+	for s: String in summary:
+		print(s)
+	print("Wrote %s: %d numbered levels from %d, %d dailies from %d." % [path, table.numbered.size(), table.numbered_from, table.daily.size(), table.daily_from])
+	return 0
+
+
+## Tiers in order, then the dailies.
+func _group_rank(group: String) -> int:
+	return group.trim_prefix("tier ").to_int() if group.begins_with("tier ") else 1000
+
+
+## Per group (each tier, and the dailies) and in all: levels, attempts the first kept one took
+## (the hint plus one; median, 90th percentile, worst), levels with none found within the budget,
+## and the seconds each level took to search.
+func _hints_summary(used: Array[Dictionary], budget: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	out.append("# Hints table")
+	out.append("")
+	out.append("Generator version %d, up to %d attempts per level. Attempts: how many the first kept one took (its index plus one). Seconds: the search per level on this PC, with the other parts running at the same time." % [Generator.GENERATOR_VERSION, budget])
+	out.append("")
+	out.append("| Group | Levels | Attempts (median / 90th / worst) | None found | Seconds per level (median / 90th / worst) | Seconds in all |")
+	out.append("|-|-|-|-|-|-|")
+	var groups: Array[String] = []
+	for line: Dictionary in used:
+		var g := "daily" if str(line["key"]).begins_with("daily") else "tier %d" % int(line.get("tier", 0))
+		if not groups.has(g):
+			groups.append(g)
+	groups.sort_custom(func(a: String, b: String) -> bool: return _group_rank(a) < _group_rank(b))
+	groups.append("all")
+	for g: String in groups:
+		var needed := PackedInt32Array()
+		var ms := PackedInt32Array()
+		var none := 0
+		var count := 0
+		for line: Dictionary in used:
+			var lg := "daily" if str(line["key"]).begins_with("daily") else "tier %d" % int(line.get("tier", 0))
+			if g != "all" and lg != g:
+				continue
+			count += 1
+			ms.append(int(line["ms"]))
+			var hint := int(line["hint"])
+			if hint >= 0:
+				needed.append(hint + 1)
+			elif hint == LevelHints.NOT_FOUND:
+				none += 1
+		needed.sort()
+		ms.sort()
+		var total := 0
+		for m: int in ms:
+			total += m
+		out.append("| %s | %d | %s | %d | %s | %d |" % [g, count, "%d / %d / %d" % [_median(needed), _pct(needed, 0.9), needed[-1]] if not needed.is_empty() else "-", none, "%.1f / %.1f / %.1f" % [_median(ms) / 1000.0, _pct(ms, 0.9) / 1000.0, ms[-1] / 1000.0] if not ms.is_empty() else "-", total / 1000])
 	return out

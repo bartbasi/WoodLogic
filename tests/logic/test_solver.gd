@@ -591,6 +591,124 @@ func test_solver_timing_table_for_the_shipped_blueprints() -> void:
 	print("        %d solves, %d games per row, max_states %d: median %d ms, 95th percentile %d ms, worst %d ms" % [all_ms.size(), games, budget, all_ms[all_ms.size() >> 1], all_ms[int(all_ms.size() * 0.95)], all_ms[-1]])
 
 
+## Twelve screws for the test players (G11). Colors A, B, C, D, one box each, queue A B C D.
+## A big A disc (screw T, at (43, 45)) hides two A and three B screws; two C discs (X1 in front
+## at (37, 45), X2 behind it at (49, 45)) both cover T, so T needs both in the tray. A third C
+## disc (Y, at (15, 78)) hides two D screws, and a D screw (at (70, 80)) is free. At the start
+## nothing fits A or B. With two tray slots: the digger sends X1 and X2 (the shortest run that
+## frees a fit) and wins; the one ahead player sends Y (it uncovers the most) and then has one
+## slot for a dig of two, so it loses; the careless player wins only when its first two random
+## tray taps are X1 and X2.
+const PLAYERS := [
+	{"layer": 2, "shape": "disc", "center": [43, 45], "radius": 16, "holes": [[43, 45]], "colors": [0]},
+	{"layer": 3, "shape": "disc", "center": [35, 38], "radius": 4, "holes": [[35, 38]], "colors": [0]},
+	{"layer": 3, "shape": "disc", "center": [51, 38], "radius": 4, "holes": [[51, 38]], "colors": [0]},
+	{"layer": 3, "shape": "disc", "center": [35, 52], "radius": 4, "holes": [[35, 52]], "colors": [1]},
+	{"layer": 3, "shape": "disc", "center": [51, 52], "radius": 4, "holes": [[51, 52]], "colors": [1]},
+	{"layer": 3, "shape": "disc", "center": [43, 58], "radius": 4, "holes": [[43, 58]], "colors": [1]},
+	{"layer": 0, "shape": "disc", "center": [37, 45], "radius": 8, "holes": [[37, 45]], "colors": [2]},
+	{"layer": 1, "shape": "disc", "center": [49, 45], "radius": 8, "holes": [[49, 45]], "colors": [2]},
+	{"layer": 0, "shape": "disc", "center": [15, 78], "radius": 9, "holes": [[15, 78]], "colors": [2]},
+	{"layer": 1, "shape": "disc", "center": [11, 78], "radius": 3, "holes": [[11, 78]], "colors": [3]},
+	{"layer": 1, "shape": "disc", "center": [19, 78], "radius": 3, "holes": [[19, 78]], "colors": [3]},
+	{"layer": 0, "shape": "disc", "center": [70, 80], "radius": 4, "holes": [[70, 80]], "colors": [3]},
+]
+
+
+func test_g11_the_test_players_follow_their_rules() -> void:
+	var level := _with_tray(Kit.level(PLAYERS, [0, 1, 2, 3]), 2)
+	var t := Kit.screw_at(level, 43, 45)
+	var x1 := Kit.screw_at(level, 37, 45)
+	var x2 := Kit.screw_at(level, 49, 45)
+	var y := Kit.screw_at(level, 15, 78)
+	var d3 := Kit.screw_at(level, 70, 80)
+	var state := PlayState.start(level)
+	var free := PackedInt32Array()
+	for s: int in level.screw_count():
+		if state.is_free(s):
+			free.append(s)
+			check(state.destination(s).x == PlayState.TRAY, "screw %d fits no open box at the start" % s)
+	free.sort()
+	var expected := PackedInt32Array([x1, x2, y, d3])
+	expected.sort()
+	check_eq(free, expected, "at the start only X1, X2, Y and the D screw are free")
+	check(not state.is_free(t), "T starts under X1 and X2")
+	var solver := Solver.prepared(level)
+	var key := solver._start_key
+	var loose := solver._free(key & solver._ob_mask)
+	var fit := solver._fit_mask(key)
+	check_eq(loose & fit, 0, "the solver agrees nothing fits")
+	# One ahead: no tray tap frees a fit, so the one that uncovers the most (Y frees two).
+	for seed_value: int in 20:
+		var pick: int = solver._bit_index[solver._one_ahead_pick(key & solver._ob_mask, loose, fit, _rng(seed_value))]
+		check_eq(pick, y, "one ahead sends Y to the tray (rng %d)" % seed_value)
+	# Digger: the shortest run of tray taps after which a free screw fits is X1 and X2.
+	var firsts := {}
+	for seed_value: int in 20:
+		var pick: int = solver._bit_index[solver._digger_pick(key, 0, loose, fit, _rng(seed_value))]
+		check(pick == x1 or pick == x2, "the digger starts the dig of X1 and X2 (rng %d: %d)" % [seed_value, pick])
+		firsts[pick] = true
+	check_eq(firsts.size(), 2, "either screw of the dig may come first")
+	# Whole games.
+	check_eq(solver.share(Solver.DIGGER), 1.0, "the digger always wins")
+	check_eq(solver.share(Solver.ONE_AHEAD), 0.0, "one ahead always loses")
+	var careless := solver.share(Solver.CARELESS)
+	check(careless > 0.0 and careless < 0.5, "the careless player wins sometimes, by luck (%.2f; about one in six)" % careless)
+	# The careless share is the trap measure the other way round, game for game.
+	var solved := Solver.solve(level, MAX_STATES)
+	check(solved.solved and solved.fewest_tray_uses == 2, "the level is solvable with two tray uses")
+	check_eq(1.0 - solved.trap, careless, "careless share = 1 - trap")
+	var all := SolveResult.new()
+	Solver.measure_players(level, all)
+	check_eq([1.0 - all.trap, all.one_ahead, all.digger], [careless, 0.0, 1.0], "measure_players gives the same three")
+	check_eq(Solver.prepared(level).share(Solver.CARELESS), careless, "the same games every time")
+	# One slot more (a tray of three), and one ahead sometimes gets through after Y: it then has
+	# two slots for X1 and X2, which it finds only by luck (no tap of the two uncovers anything).
+	var roomy := Solver.prepared(_with_tray(level, 3)).share(Solver.ONE_AHEAD)
+	check(roomy > 0.0 and roomy < 1.0, "with three slots one ahead gets through sometimes (%.2f)" % roomy)
+
+
+func test_g11_one_ahead_takes_the_tray_tap_that_frees_a_fit() -> void:
+	# PLAYERS with X2 moved off T: now X1 alone covers T, so one tray tap (X1) frees a fit, and
+	# one ahead takes it although Y uncovers more screws. One tray slot.
+	var planks := PLAYERS.duplicate(true)
+	planks[7]["center"] = [70, 62]
+	planks[7]["holes"] = [[70, 62]]
+	var level := _with_tray(Kit.level(planks, [0, 1, 2, 3]), 1)
+	var x1 := Kit.screw_at(level, 37, 45)
+	var solver := Solver.prepared(level)
+	var key := solver._start_key
+	var loose := solver._free(key & solver._ob_mask)
+	var fit := solver._fit_mask(key)
+	check_eq(loose & fit, 0, "nothing fits at the start")
+	for seed_value: int in 10:
+		check_eq(solver._bit_index[solver._one_ahead_pick(key & solver._ob_mask, loose, fit, _rng(seed_value))], x1, "one ahead sends X1 (rng %d)" % seed_value)
+		check_eq(solver._bit_index[solver._digger_pick(key, 0, loose, fit, _rng(seed_value))], x1, "so does the digger (rng %d)" % seed_value)
+	check_eq(solver.share(Solver.ONE_AHEAD), 1.0, "one ahead wins")
+	check_eq(solver.share(Solver.DIGGER), 1.0, "the digger wins")
+	var careless := solver.share(Solver.CARELESS)
+	check(careless > 0.0 and careless < 0.6, "the careless player picks X1 about one time in four (%.2f)" % careless)
+
+
+func test_g11_a_share_stops_once_its_band_is_out_of_reach() -> void:
+	var level := _with_tray(Kit.level(PLAYERS, [0, 1, 2, 3]), 2)
+	var solver := Solver.prepared(level)
+	check_eq(solver.share(Solver.DIGGER, Vector2i(90, 100)), 1.0, "inside the band: the full share")
+	check_eq(solver.share(Solver.DIGGER, Vector2i(0, 50)), -1.0, "the digger wins too often for 0 to 50")
+	check_eq(solver.band_miss, 1, "too many wins")
+	check_eq(solver.share(Solver.ONE_AHEAD, Vector2i(10, 100)), -1.0, "one ahead wins too rarely for 10 to 100")
+	check_eq(solver.band_miss, -1, "too few wins")
+	check_eq(solver.share(Solver.ONE_AHEAD, Vector2i(0, 0)), 0.0, "0 to 0 holds a share of 0")
+	check_eq(solver.band_miss, 0, "no miss")
+	# A share right at an edge is inside: whole percents, compared as whole numbers.
+	var careless := solver.share(Solver.CARELESS)
+	var won := int(round(careless * Solver.PLAYER_GAMES[Solver.CARELESS]))
+	@warning_ignore("integer_division")
+	var low := 100 * won / Solver.PLAYER_GAMES[Solver.CARELESS]
+	check_eq(solver.share(Solver.CARELESS, Vector2i(low, low + 1)), careless, "a band from the share's whole percent down holds it")
+	check_eq(solver.share(Solver.CARELESS, Vector2i(low + 2, 100)), -1.0, "a band starting above it does not")
+
+
 func cleanup() -> void:
 	if _saved_open_boxes >= 0:
 		Tuning.open_boxes = _saved_open_boxes

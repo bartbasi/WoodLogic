@@ -297,6 +297,11 @@ func get_note_frame() -> Rect2:
 	return _note_frame
 
 
+## Whether the steady outline round the tray is drawn now (the same test _draw_note makes).
+func note_outline_shown() -> bool:
+	return _note_alpha > 0.0 and _note != "" and _note_frame.size.x > 0.0
+
+
 ## Where the line's plaque goes: the helper bar's place, 336 by 48 like the tutorial lines.
 func note_rect() -> Rect2:
 	if _layout == null:

@@ -11,6 +11,33 @@ extends RefCounted
 ## 1. Plan: the tier (the sawtooth, the daily tier, or a seeded pick in a Relaxed band), its
 ##    tray and least peak tray load (GDD 6.8), and the blueprint (G7, a pure function of kind,
 ##    number and version: see blueprint_for).
+##
+## On a tier with "waves" in the tuning (version 8, the skill ladder), the level is the first
+## of up to WAVE_ATTEMPTS[tier - 1] attempts that is kept (see _try_waves). Attempt i is made
+## and judged by attempt(plan, i), from seeds derived from the plan's seed and i alone, so it is
+## the same whatever came before it: its varied board (ATTEMPTS_PER_BOARD attempts in a row
+## share one), color count and queue, its wave plan (the tier's plans in turn) and when each
+## wave may start, near or far tray colors, and the waves coloring (WaveColoring), whose walk is
+## a solution, so it is solvable by construction. It is kept when G1, G2, G5 and G6 hold, the
+## novice result is the one the tier asks for (G4; "either" asks nothing), every test player the
+## tier names wins a share of its games inside the tier's band (G11, Solver.share), the solver's
+## search completes with its fewest tray uses inside the tier's range (G3, see spec_for), and
+## G10 holds. The checks run cheapest per attempt turned down first: the test players in
+## PLAYER_ORDER (each stops once its band is out of reach), then the search and G10. Relaxed
+## levels skip G11 (they are played with Relaxed's tray, and the bands are set for the tier's),
+## so a board that can carry no wave (nothing covered) is fine there, and Relaxed easy deals the
+## small flat boards the numbered tiers leave out (see relaxed_suits). If no attempt is kept,
+## step 4.
+##
+## The hints table (LevelHints, LevelCatalog.hint_for) holds, for numbered levels and dailies,
+## the first attempt kept as found offline with a far larger budget (first_kept). With a hint i,
+## make makes attempt i alone and judges it in full like any other; if it is not kept after all,
+## make searches as if there were no hint. With NOT_FOUND it goes straight to step 4. Since the
+## hint is the attempt the search would keep first, a level is the same with or without the
+## table whenever the search finds it within the phone's budget; past that budget the table is
+## what makes the level exist.
+##
+## On a tier without "waves" (old tuning files), steps 2 and 3, as version 7 did:
 ## 2. Up to VARIATIONS varied boards (mirrored, shifted, two layers swapped, a plank dropped),
 ##    each checked against the blueprint rules (G2) and the tier's screws and layers (G1).
 ## 3. Up to COLORINGS colorings per board, colored with intent (see _color). The novice plays
@@ -26,7 +53,7 @@ extends RefCounted
 ##
 ## Every number here counts toward GENERATOR_VERSION: changing one changes levels.
 
-const GENERATOR_VERSION := 7
+const GENERATOR_VERSION := 8
 ## Seed purposes for Seeds.derive.
 const VARY := 12
 const COLOR := 13
@@ -35,8 +62,33 @@ const PICK := 15
 const DAILY_ORDER := 16
 const SCHEDULE := 17
 const RELABEL := 18
+const ATTEMPT := 20
+const CAPABILITY_STREAM := 0x63617061
+## Version 8 (a tier with "waves"): attempts per level, per tier (index tier - 1), and the
+## states all of one level's searches may take together. An attempt costs one coloring, the
+## test players' games and at most two searches of MAX_STATES[tier - 1] states.
+const WAVE_ATTEMPTS: Array[int] = [40, 40, 40, 40, 40, 40, 40, 40, 40, 40]
+const WAVE_LEVEL_STATES := 1500000
+## Wave w of k may fire once 1 + w * n / k screws of n are taken, plus a seeded delay of up to
+## n / (k * START_SPREAD) taps, so levels do not all squeeze at the same tap.
+const START_SPREAD := 4
+## Attempts in a row that share one varied board (see attempt).
+const ATTEMPTS_PER_BOARD := 4
+## The order G11 asks the test players in (Solver.CARELESS and the others), cheapest per attempt
+## turned down first; all before the search.
+const PLAYER_ORDER: Array[int] = [1, 0, 2]
+## No wave fires before this many screws are taken (see _wave_starts).
+const FIRST_WAVE := 3
+## WaveColoring's aim (see wave_aim): the careless player's chance through all the waves, in
+## percent of the middle of the tier's careless band.
+const AIM_SCALE := 100
 ## Length of a Relaxed band's schedule, in levels.
 const RELAXED_SCHEDULE := 60
+## The Relaxed band that also deals the small flat boards (fun-4 item 8): any board from
+## RELAXED_EASY_SCREWS screws, with no skip list (see relaxed_suits). They have nothing or
+## almost nothing covered, so they carry no wave, and Relaxed is where calm belongs.
+const RELAXED_EASY_BAND := "easy"
+const RELAXED_EASY_SCREWS := 9
 ## Length of the repeating part of the numbered levels' schedule (see numbered_schedule), a
 ## multiple of 5, the sawtooth's period.
 const NUMBERED_PERIOD := 60
@@ -54,10 +106,11 @@ const LEVEL_STATES := 1200000
 ## solution's last tray use must come after the first LATE_TRAY_PART of its taps. Everywhere
 ## else both are measured and reported, never required. A tier that requires either rule gets
 ## G9_BUDGET times VARIATIONS, MAX_ATTEMPTS and LEVEL_STATES, for the colorings G9 turns down.
-## (Bart approved G9 at Hard Stop 2 for tiers 7 to 10. These lists are the designer's proposed
-## form in GDD 6.4.1, put to Bart: G9a on tiers 7 and 8 only, G9b reported only. Requiring G9a
-## on 9 and 10 too, or G9b anywhere, is a change to one list.)
-const SURVIVAL_TIERS: Array[int] = [7, 8]
+## (Bart approved G9 at Hard Stop 2 for tiers 7 to 10, and G9a on tiers 7 and 8 only on 21
+## October 2026. With version 8's skill ladder (G11) the test players' bands take its place, so
+## no tier requires it now; it is still measured and reported. Requiring G9a on a tier again, or
+## G9b anywhere, is a change to one list.)
+const SURVIVAL_TIERS: Array[int] = []
 const LATE_TRAY_TIERS: Array[int] = []
 const SURVIVAL_DIVISOR := 3
 const LATE_TRAY_PART := 3
@@ -99,6 +152,9 @@ class Plan extends RefCounted:
 	## The level's tray slots and the least peak tray load G10 asks for (from its tier, GDD 6.8).
 	var tray: int = 5
 	var peak: int = 0
+	## Whether G11 (the test players' bands) applies: not to Relaxed levels, which are played
+	## with Relaxed's tray while the bands are set for the tier's.
+	var bands: bool = true
 
 
 ## How a board was varied.
@@ -133,7 +189,23 @@ static func make(kind: int, number: int, band: String, stop: GenerationStop = nu
 	var out := GeneratedLevel.new()
 	var plan := plan_for(kind, number, band)
 	if plan.blueprint >= 0 and not _stopped(stop):
-		_try(plan, out, -1, stop)
+		if uses_waves(plan.tier):
+			# The hints table (LevelHints): the first attempt kept, found offline. Only numbered
+			# levels and dailies have hints; Relaxed has no bands, so its search is short.
+			var hint := LevelCatalog.hint_for(plan.kind, number) if plan.bands else LevelHints.NONE
+			out.hint = hint
+			if hint >= 0 and attempt(plan, hint, out, stop):
+				out.by_hint = true
+			elif (hint != LevelHints.NOT_FOUND or stored_pool(plan.kind, plan.tier, plan.tray).is_empty()) and not _stopped(stop):
+				# No hint, or one that was not kept here (it should be; a phone's arithmetic
+				# could differ), or nothing stored to fall back on: the search as if there were
+				# no table.
+				if hint >= 0:
+					out = GeneratedLevel.new()
+					out.hint = hint
+				_try_waves(plan, out, -1, stop)
+		else:
+			_try(plan, out, -1, stop)
 	if _stopped(stop):
 		out.level = null
 		out.solve = null
@@ -143,6 +215,25 @@ static func make(kind: int, number: int, band: String, stop: GenerationStop = nu
 	@warning_ignore("integer_division")
 	out.gen_ms = (Time.get_ticks_usec() - started) / 1000
 	return out
+
+
+## The hints table's offline search (tools/levels --hints): the index of the first attempt of
+## the plan that is kept, trying attempts 0 to budget - 1 in order, or LevelHints.NOT_FOUND if
+## none is; LevelHints.NONE for a plan make gives no hint (Relaxed, or a tier without waves).
+## The answer is the attempt the phone's search keeps whenever that is inside the phone's budget,
+## so the hint never changes such a level.
+static func first_kept(plan: Plan, budget: int) -> int:
+	if plan.blueprint < 0 or not plan.bands or not uses_waves(plan.tier):
+		return LevelHints.NONE
+	var out := GeneratedLevel.new()
+	var boards := {}
+	for i: int in budget:
+		# Attempts in a row share a board (see attempt); only the current one is kept.
+		if i % ATTEMPTS_PER_BOARD == 0:
+			boards = {}
+		if attempt(plan, i, out, null, boards):
+			return i
+	return LevelHints.NOT_FOUND
 
 
 static func _stopped(stop: GenerationStop) -> bool:
@@ -176,6 +267,7 @@ static func plan_for(kind: int, number: int, band: String) -> Plan:
 			plan.seed_value = Seeds.numbered(number)
 	plan.tray = tray_for(plan.kind, plan.tier)
 	plan.peak = Tuning.tier(plan.tier).peak.x
+	plan.bands = plan.kind != LevelData.RELAXED
 	plan.blueprint = blueprint_for(plan.kind, number, plan.band)
 	return plan
 
@@ -218,6 +310,9 @@ static func relaxed_schedule(band: String) -> Array:
 		var tier_count := {}
 		var use_count := {}
 		var ok := true
+		var lists := {}
+		for t: int in range(span.x, span.y + 1):
+			lists[t] = relaxed_suits(band, t)
 		for i: int in length:
 			var order: Array[int] = []
 			for t: int in range(span.x, span.y + 1):
@@ -234,7 +329,7 @@ static func relaxed_schedule(band: String) -> Array:
 			for t: int in order:
 				var best := -1
 				var best_key := 0
-				for b: int in LevelCatalog.suits[t - 1]:
+				for b: int in lists[t] as PackedInt32Array:
 					var recent := false
 					for k: int in range(maxi(0, i - r), i):
 						recent = recent or blueprints[k] == b
@@ -264,13 +359,44 @@ static func relaxed_schedule(band: String) -> Array:
 	return [PackedInt32Array(), PackedInt32Array()]
 
 
+## The blueprints a Relaxed band deals on a tier: the tier's own (LevelCatalog.suits), and on
+## RELAXED_EASY_BAND also every board the tier skips or that has fewer screws than the tier
+## asks for, down to RELAXED_EASY_SCREWS, as long as it has a box for each of the tier's least
+## colors (see _relaxed_easy_spec). By index, in blueprint order.
+static func relaxed_suits(band: String, tier: int) -> PackedInt32Array:
+	if band != RELAXED_EASY_BAND:
+		return LevelCatalog.suits[tier - 1]
+	var out := PackedInt32Array()
+	for b: int in LevelCatalog.blueprints.size():
+		var bp := LevelCatalog.blueprints[b]
+		var spec := _relaxed_easy_spec(tier, bp)
+		@warning_ignore("integer_division")
+		if LevelCatalog.suits_tier(bp, spec) and bp.screw_count() / Tuning.box_slots >= spec.colors.x:
+			out.append(b)
+	return out
+
+
+## A tier's row for one board on RELAXED_EASY_BAND: no skip list, and the least screws lowered to
+## the board's own count when that is below the tier's (never below RELAXED_EASY_SCREWS). A board
+## the tier suits anyway keeps the tier's row, so its variations drop no more planks than on a
+## numbered level, and a smaller board keeps every plank.
+static func _relaxed_easy_spec(tier: int, bp: LevelData) -> Tuning.TierSpec:
+	var spec := Tuning.tier(tier).copy()
+	spec.skip = PackedStringArray()
+	spec.screws.x = mini(spec.screws.x, maxi(bp.screw_count(), RELAXED_EASY_SCREWS))
+	return spec
+
+
 ## The numbered levels' blueprints, built once by LevelCatalog.load_all(): [first level, first
 ## level of the repeating part, blueprints], blueprints[i] for level first + i. From the
 ## repeating part on (the level from which the sawtooth's tiers repeat every 5) the list
 ## repeats every NUMBERED_PERIOD levels. Built like a Relaxed band's schedule: walking the
-## levels in order, each takes the blueprint suiting its tier that the walk has used least and
-## that is not among the last R (a seeded tie break); the walk is kept only if it also holds G7
-## where the repeating part wraps round, else the next seed is tried. Empty if no seed works.
+## levels in order, each takes the blueprint suiting its tier that is not among the last R and
+## that the walk has used least on that tier, then least on any tier, then by a seeded tie
+## break; the walk is kept only if it also holds G7 where the repeating part wraps round, else
+## the next seed is tried. Empty if no seed works. Counting per tier first gives every tier all
+## the boards it suits in about equal shares; with one count for all tiers, a board few tiers
+## suit took up to half of a late tier's levels.
 static func numbered_schedule() -> Array:
 	var r := maxi(Tuning.recent_blueprints_excluded, 1)
 	var first := Tuning.tutorial_levels + 1
@@ -281,17 +407,20 @@ static func numbered_schedule() -> Array:
 		rng.seed = Seeds.derive(Seeds.mix(Seeds.NUMBERED, GENERATOR_VERSION), NUMBERED_ORDER, attempt)
 		var blueprints := PackedInt32Array()
 		var use_count := {}
+		# Uses per tier and blueprint, keyed tier * 1000 + blueprint.
+		var tier_use := {}
 		var ok := true
 		for i: int in length:
+			var tier := Tuning.tier_for_level(first + i)
 			var best := -1
 			var best_key := 0
-			for b: int in LevelCatalog.suits[Tuning.tier_for_level(first + i) - 1]:
+			for b: int in LevelCatalog.suits[tier - 1]:
 				var recent := false
 				for k: int in range(maxi(0, i - r), i):
 					recent = recent or blueprints[k] == b
 				if recent:
 					continue
-				var key: int = int(use_count.get(b, 0)) * 1000000 + rng.randi_range(0, 999999)
+				var key: int = int(tier_use.get(tier * 1000 + b, 0)) * 1000000000 + int(use_count.get(b, 0)) * 1000000 + rng.randi_range(0, 999999)
 				if best < 0 or key < best_key:
 					best = b
 					best_key = key
@@ -300,6 +429,7 @@ static func numbered_schedule() -> Array:
 				break
 			blueprints.append(best)
 			use_count[best] = int(use_count.get(best, 0)) + 1
+			tier_use[tier * 1000 + best] = int(tier_use.get(tier * 1000 + best, 0)) + 1
 		# Where the repeating part starts over after its last level.
 		var from := periodic - first
 		for i: int in range(maxi(from, length - r), length):
@@ -404,22 +534,20 @@ static func acceptance_cap(tier: int) -> int:
 	return acceptance_range(tier).y
 
 
-## The tier row a plan works with: its tier's, with the fewest tray use range of
-## acceptance_range.
+## The tier row a plan works with: its tier's (for a board on RELAXED_EASY_BAND, the row of
+## _relaxed_easy_spec), with the fewest tray use range of acceptance_range.
 static func spec_for(plan: Plan) -> Tuning.TierSpec:
-	var base := Tuning.tier(plan.tier)
-	var spec := Tuning.TierSpec.new()
-	spec.tier = base.tier
-	spec.group = base.group
-	spec.screws = base.screws
-	spec.colors = base.colors
-	spec.layers = base.layers
-	spec.novice = base.novice
-	spec.covered_pct = base.covered_pct
+	var spec := Tuning.tier(plan.tier).copy()
+	if plan.kind == LevelData.RELAXED and plan.band == RELAXED_EASY_BAND and plan.blueprint >= 0:
+		spec = _relaxed_easy_spec(plan.tier, LevelCatalog.blueprints[plan.blueprint])
 	spec.tray = plan.tray
-	spec.peak = base.peak
 	spec.tray_uses = acceptance_range(plan.tier)
 	return spec
+
+
+## Whether a tier colors with waves and accepts by version 8's rules (its "waves" in the tuning).
+static func uses_waves(tier: int) -> bool:
+	return not Tuning.tier(tier).waves.is_empty()
 
 
 ## G10 (GDD 6.8): every solution holds at least `peak` screws in the tray at once. r is the
@@ -582,13 +710,281 @@ static func _try(plan: Plan, out: GeneratedLevel, max_attempts: int = -1, stop: 
 			if LATE_TRAY_TIERS.has(plan.tier) and not late_tray(level, r):
 				out.early_tray += 1
 				continue
+			# G11, on a tier that names test players without waves (not in the shipped data).
+			if plan.bands and spec.has_bands() and not _bands_hold(Solver.prepared(level), spec, r, out, PLAYER_ORDER):
+				continue
 			# The trap measure decides nothing, so only the level kept gets it.
+			var shares := PackedFloat32Array([r.one_ahead, r.digger])
 			Solver.measure(level, r)
+			r.one_ahead = shares[0]
+			r.digger = shares[1]
 			out.level = _finish(level, plan, r.fewest_tray_uses)
 			out.solve = r
 			out.variation = va.describe()
 			out.pressure = pressure
 			return
+
+
+## Version 8 (a tier with "waves"): tries attempts 0, 1, 2 and so on of the plan (attempt) until
+## one is kept, at most max_attempts (by default WAVE_ATTEMPTS[tier - 1]) or until the level's
+## searches have taken WAVE_LEVEL_STATES states; then out.level is set, and out.attempt names the
+## attempt. Each attempt depends on the plan and its index alone, so the level is the same
+## however it is reached. Returns early once stop is requested.
+static func _try_waves(plan: Plan, out: GeneratedLevel, max_attempts: int = -1, stop: GenerationStop = null) -> void:
+	var limit: int = max_attempts if max_attempts >= 0 else WAVE_ATTEMPTS[plan.tier - 1]
+	var boards := {}
+	for i: int in limit:
+		if _stopped(stop) or out.total_states >= WAVE_LEVEL_STATES:
+			return
+		if attempt(plan, i, out, stop, boards):
+			return
+
+
+## Makes attempt i of a plan and judges it (version 8, see the top of this file). Every random
+## choice comes from Seeds.derive(plan.seed_value, ATTEMPT, i) and, for its varied board, from
+## Seeds.derive(plan.seed_value, VARY, i / ATTEMPTS_PER_BOARD), so the attempt is a pure function
+## of the plan and i. boards: varied boards already made for this plan (a cache, any or none).
+## If it is kept, out.level, out.solve, out.attempt and the report fields are set and it returns
+## true; otherwise out counts why it was turned down (and keeps the closest solved attempt for
+## the fallback). out.attempts and out.total_states count up either way.
+static func attempt(plan: Plan, i: int, out: GeneratedLevel, stop: GenerationStop = null, boards: Dictionary = {}) -> bool:
+	out.attempts += 1
+	var spec := spec_for(plan)
+	# The varied board: ATTEMPTS_PER_BOARD attempts in a row share one, from its own seed, and
+	# boards keeps the ones made so far (a cache: the board is the same without it).
+	@warning_ignore("integer_division")
+	var v := i / ATTEMPTS_PER_BOARD
+	if not boards.has(v):
+		boards[v] = _wave_board(plan, spec, v)
+	var made: Array = boards[v]
+	if made[0] == null:
+		out.rejected_boards += 1
+		return false
+	var board: LevelData = made[0]
+	var va: Variation = made[1]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = Seeds.derive(plan.seed_value, ATTEMPT, i)
+	var n := board.screw_count()
+	@warning_ignore("integer_division")
+	var boxes := n / Tuning.box_slots
+	var top := mini(mini(spec.colors.y, boxes), LevelData.MAX_COLORS)
+	if top < spec.colors.x or top < 1:
+		out.rejected_colorings += 1
+		return false
+	var queue := _box_colors(boxes, rng.randi_range(spec.colors.x, top), rng)
+	if queue.is_empty() or spec.waves.is_empty():
+		out.rejected_colorings += 1
+		return false
+	var depths: PackedInt32Array = spec.waves[i % spec.waves.size()]
+	var starts := _wave_starts(n, depths.size(), rng, spec.first_wave)
+	var far := rng.randi_range(0, 99) < spec.far
+	var aim := wave_aim(spec, depths.size()) if plan.bands else 1000
+	var walk := WaveColoring.color(board.geometry, queue, plan.tray, depths, starts, far, rng, aim)
+	if walk.colors.is_empty():
+		out.stuck += 1
+		return false
+	var errors := PackedStringArray()
+	var level := board.with_colors(walk.colors, queue, errors)
+	if level == null or not first_tap_fits(level):
+		out.rejected_colorings += 1
+		return false
+	var solver := Solver.prepared(level)
+	if solver == null:
+		out.rejected_colorings += 1
+		return false
+	# G4 where the tier still asks for a novice result, and G9a where required: one playout.
+	var r := SolveResult.new()
+	r.novice_taps = solver.novice_taps()
+	r.novice_won = r.novice_taps == n
+	if not _novice_right(spec, r):
+		out.novice_wrong += 1
+		return false
+	if SURVIVAL_TIERS.has(plan.tier) and not survives(level, r):
+		out.short_survival += 1
+		return false
+	# G11: a few dozen games per player, each stopped once its band is out of reach; far cheaper
+	# than the search, and they turn down most attempts.
+	if plan.bands and not _bands_hold(solver, spec, r, out, PLAYER_ORDER):
+		return false
+	# G3 and G10.
+	var budget: int = MAX_STATES[plan.tier - 1]
+	var found := solver.search(budget, spec.tray_uses.y, stop)
+	out.total_states += found.states
+	if not found.complete or not found.solved:
+		if not found.complete:
+			out.over_budget += 1
+		else:
+			out.over_cap += 1
+		return false
+	found.trap = r.trap
+	found.one_ahead = r.one_ahead
+	found.digger = r.digger
+	found.novice_taps = r.novice_taps
+	found.novice_won = r.novice_won
+	r = found
+	_keep_closest(out, level, plan, r, va)
+	if r.fewest_tray_uses < spec.tray_uses.x:
+		out.too_easy += 1
+		return false
+	var check := _peak_check(level, r, plan.peak, budget, stop)
+	out.total_states += check.y
+	if check.x == 0:
+		out.low_peak += 1
+		return false
+	if check.x < 0:
+		out.peak_unknown += 1
+		return false
+	if LATE_TRAY_TIERS.has(plan.tier) and not late_tray(level, r):
+		out.early_tray += 1
+		return false
+	# The careless share is the trap measure: measured in full for the level kept.
+	if not (plan.bands and spec.careless.x >= 0):
+		r.trap = 1.0 - solver.share(Solver.CARELESS)
+	out.level = _finish(level, plan, r.fewest_tray_uses)
+	out.solve = r
+	out.variation = va.describe()
+	out.attempt = i
+	out.waves = _wave_text(depths, walk)
+	out.walk = walk.order
+	out.last_wave_at = walk.fired_at[-1] if not walk.fired_at.is_empty() else -1
+	return true
+
+
+## Version 8's varied board number v of a plan: [board, variation], or [null, variation] if it
+## breaks the blueprint rules (G2) or the tier's screws and layers (G1).
+static func _wave_board(plan: Plan, spec: Tuning.TierSpec, v: int) -> Array:
+	var bp := LevelCatalog.blueprints[plan.blueprint]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = Seeds.derive(plan.seed_value, VARY, v)
+	var va := _choose_variation(bp, spec, rng, v)
+	var board := _vary(bp, va, plan.tray)
+	if not _fits_tier(board, spec) or not BlueprintValidator.check(board).is_empty():
+		return [null, va]
+	return [board, va]
+
+
+## G11 for the test players the tier names, in the order given: each share into r (the careless
+## one as r.trap), false at the first outside its band (counted in out).
+static func _bands_hold(solver: Solver, spec: Tuning.TierSpec, r: SolveResult, out: GeneratedLevel, players: Array[int]) -> bool:
+	if solver == null:
+		return false
+	for player: int in players:
+		var band := spec.band(player)
+		if band.x < 0:
+			continue
+		var share := solver.share(player, band)
+		if share < 0.0:
+			_count_band_miss(out, player, solver.band_miss)
+			return false
+		match player:
+			Solver.CARELESS:
+				r.trap = 1.0 - share
+			Solver.ONE_AHEAD:
+				r.one_ahead = share
+			Solver.DIGGER:
+				r.digger = share
+	return true
+
+
+static func _count_band_miss(out: GeneratedLevel, player: int, miss: int) -> void:
+	if miss > 0:
+		out.band_high[player] += 1
+	else:
+		out.band_low[player] += 1
+
+
+## For the fallback: keeps the first solved attempt as out.closest (later ones are no closer to
+## the tier as far as the fallback can tell).
+static func _keep_closest(out: GeneratedLevel, level: LevelData, plan: Plan, r: SolveResult, va: Variation) -> void:
+	if out.closest_rank >= 0:
+		return
+	out.closest_rank = 0
+	out.closest = _finish(level, plan, r.fewest_tray_uses)
+	out.closest_solve = r
+	out.closest_variation = va.describe()
+
+
+## Where each wave of a plan of `waves` may start in a level of n screws: wave w of k once
+## 1 + w * n / k screws are taken, plus a seeded delay of up to n / (k * START_SPREAD) taps.
+## first: the tier's "first_wave" (Tuning.TierSpec.first_wave). With one (1 or more), the first
+## wave starts once exactly that many screws are taken (no delay, whatever the plan) and no
+## later wave starts before it. Without (0), the designer's rule of fun-4: no wave before
+## FIRST_WAVE screws are taken, and a plan of one wave not before ceil(n / 3) (a single wave in
+## the opening decides the level by tap 4 and leaves the rest as filler). A delay is drawn for
+## every wave either way, so the rest of the attempt's draws do not depend on first.
+static func _wave_starts(n: int, waves: int, rng: RandomNumberGenerator, first: int = 0) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for w: int in waves:
+		@warning_ignore("integer_division")
+		var base := 1 + w * n / waves
+		if waves == 1 and first <= 0:
+			@warning_ignore("integer_division")
+			base = (n + 2) / 3
+		@warning_ignore("integer_division")
+		var delay := rng.randi_range(0, maxi(0, n / (waves * START_SPREAD)))
+		if first <= 0:
+			out.append(maxi(FIRST_WAVE, base + delay))
+		elif w == 0:
+			out.append(first)
+		else:
+			out.append(maxi(first, base + delay))
+	return out
+
+
+## WaveColoring's aim, per mille, for a plan of `waves` waves on this tier: the careless player's
+## chance through one wave such that its chance through all of them is AIM_SCALE percent of the
+## middle of the tier's careless band. 1000 (fire each wave as soon as it may) with no careless
+## band. Whole numbers only.
+static func wave_aim(spec: Tuning.TierSpec, waves: int) -> int:
+	if spec.careless.x < 0 or waves < 1:
+		return 1000
+	@warning_ignore("integer_division")
+	var target := clampi((spec.careless.x + spec.careless.y) * 5 * AIM_SCALE / 100, 1, 1000)
+	# The largest a with a^waves <= target * 1000^(waves - 1).
+	var limit := target
+	for _k: int in waves - 1:
+		limit *= 1000
+	var lo := 1
+	var hi := 1000
+	while lo < hi:
+		@warning_ignore("integer_division")
+		var mid := (lo + hi + 1) / 2
+		var p := 1
+		for _k: int in waves:
+			p *= mid
+		if p <= limit:
+			lo = mid
+		else:
+			hi = mid - 1
+	return lo
+
+
+## For reports: the wave plan and what the walk built.
+static func _wave_text(depths: PackedInt32Array, walk: WaveColoring) -> String:
+	var planned := PackedStringArray()
+	for d: int in depths:
+		planned.append(str(d))
+	var fired := PackedStringArray()
+	for d: int in walk.built:
+		fired.append(str(d))
+	var at := PackedStringArray()
+	for k: int in walk.fired_at.size():
+		at.append("%d (%d)" % [walk.fired_at[k], walk.bites[k]])
+	return "plan %s, built %s at taps %s, extra %d, slips %d, leaks %d" % ["-".join(planned), "-".join(fired), ", ".join(at), walk.extra, walk.slips, walk.leaks]
+
+
+## G5: some screw free at the start fits an open box.
+static func first_tap_fits(level: LevelData) -> bool:
+	var g := level.geometry
+	var n := g.screw_count
+	var all := (1 << n) - 1
+	var start_free := all & ~g.covered(all)
+	for s: int in n:
+		if start_free & (1 << s):
+			for j: int in mini(Tuning.open_boxes, level.queue.size()):
+				if level.screw_colors[s] == level.queue[j]:
+					return true
+	return false
 
 
 ## The next pressure after a try came out too easy. Tiers that need two or more tray uses
@@ -939,10 +1335,10 @@ static func level_id(kind: int, number: int, band: String) -> String:
 ## Builds stored fallback levels for a tier (tools/levels --fallback writes them to
 ## src/logic/fallback/). It goes through the tier's blueprints in turn on its own seed stream,
 ## with more tries per level, and keeps up to `count` levels, each on a different blueprint
-## while there are enough. Each is accepted by _try, so it holds every rule a generated level
-## of its tier holds, G9 included where the tier requires it. relaxed: made with Relaxed's tray
-## (tray_for) instead of the tier's, for the Relaxed pool (see stored_pool), on a seed stream of
-## its own.
+## while there are enough. Each is made by make_forced, so it holds every rule a generated level
+## of its tier holds: G11's bands on a tier with waves, G9 where the tier requires it. relaxed:
+## made with Relaxed's tray (tray_for) instead of the tier's and without G11, for the Relaxed
+## pool (see stored_pool), on a seed stream of its own.
 static func build_fallback(tier: int, count: int, max_attempts: int, relaxed: bool = false) -> Array[GeneratedLevel]:
 	var out: Array[GeneratedLevel] = []
 	var list := LevelCatalog.suits[tier - 1]
@@ -957,19 +1353,7 @@ static func build_fallback(tier: int, count: int, max_attempts: int, relaxed: bo
 		var id := LevelCatalog.blueprints[b].id
 		if used.has(id) and used.size() < list.size():
 			continue
-		var plan := Plan.new()
-		plan.kind = LevelData.NUMBERED
-		plan.number = 0
-		plan.band = ""
-		plan.tier = tier
-		plan.group = Tuning.tier(tier).group
-		plan.slack = 0
-		plan.seed_value = Seeds.derive(stream, tier, k)
-		plan.blueprint = b
-		plan.tray = tray_for(LevelData.RELAXED if relaxed else LevelData.NUMBERED, tier)
-		plan.peak = Tuning.tier(tier).peak.x
-		var g := GeneratedLevel.new()
-		_try(plan, g, max_attempts)
+		var g := make_forced(tier, b, Seeds.derive(stream, tier, k), relaxed, max_attempts)
 		if g.level == null:
 			continue
 		var errors := PackedStringArray()
@@ -977,6 +1361,34 @@ static func build_fallback(tier: int, count: int, max_attempts: int, relaxed: bo
 		used.append(id)
 		out.append(g)
 	return out
+
+
+## A level of a tier on a given blueprint, from a given seed, with no fallback (out.level stays
+## null if nothing is kept): for build_fallback and for tools/levels' capability table. relaxed:
+## made with Relaxed's tray and without G11, as a Relaxed level is. max_attempts: -1 for the
+## tier's usual budget.
+static func make_forced(tier: int, blueprint: int, seed_value: int, relaxed: bool = false, max_attempts: int = -1) -> GeneratedLevel:
+	var started := Time.get_ticks_usec()
+	var plan := Plan.new()
+	plan.kind = LevelData.NUMBERED
+	plan.number = 0
+	plan.band = ""
+	plan.tier = tier
+	plan.group = Tuning.tier(tier).group
+	plan.slack = 0
+	plan.seed_value = seed_value
+	plan.blueprint = blueprint
+	plan.tray = tray_for(LevelData.RELAXED if relaxed else LevelData.NUMBERED, tier)
+	plan.peak = Tuning.tier(tier).peak.x
+	plan.bands = not relaxed
+	var g := GeneratedLevel.new()
+	if uses_waves(tier):
+		_try_waves(plan, g, max_attempts)
+	else:
+		_try(plan, g, max_attempts)
+	@warning_ignore("integer_division")
+	g.gen_ms = (Time.get_ticks_usec() - started) / 1000
+	return g
 
 
 ## Step 4. First a stored fallback level for the tier. If the tier has none, the closest try

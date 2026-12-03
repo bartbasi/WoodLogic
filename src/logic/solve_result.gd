@@ -33,7 +33,12 @@ var last_tray_use: int = 0
 ## boxes); 0 if nothing was solved. G10a reads it. The least peak over every solution can be
 ## lower: see Generator.peak_holds.
 var peak_tray: int = 0
-## The trap measure: the share of careless playouts that lose (see Solver).
+## The trap measure: the share of careless playouts that lose (see Solver). The careless test
+## player's share of games won (G11) is 1 - trap.
 var trap: float = 0.0
+## The other test players' shares of games won (G11, see Solver.ONE_AHEAD and DIGGER), from 0
+## to 1, or -1.0 when not measured. The generator measures those the level's tier names.
+var one_ahead: float = -1.0
+var digger: float = -1.0
 ## Wall-clock milliseconds, for reports only. Nothing may depend on it.
 var ms: int = 0

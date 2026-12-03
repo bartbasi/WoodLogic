@@ -33,6 +33,7 @@ static func groups() -> Array:
 			["", "A screw under another plank is covered. Free the plank on top first."],
 			["", "A plank with no screws falls. A plank with one screw swings."],
 			["", "Clear every screw to win. If the tray is full and nothing fits, you are out of room. Retry is free."],
+			["", "Before you send a screw to the tray, look under the planks. A covered screw may be the match you need."],
 		]],
 		["Helpers", helpers_group],
 		["Stars", [

@@ -78,7 +78,7 @@ func test_6_6_relaxed_bands_give_each_tier_its_share() -> void:
 			var t := Generator.relaxed_tier(band, i)
 			count[t] = int(count.get(t, 0)) + 1
 			var b := Generator.blueprint_for(LevelData.RELAXED, i, band)
-			check(LevelCatalog.suits[t - 1].has(b), "relaxed %s %d: the blueprint suits its tier" % [band, i])
+			check(Generator.relaxed_suits(band, t).has(b), "relaxed %s %d: the band deals the blueprint on its tier" % [band, i])
 		for t: int in range(span.x, span.y + 1):
 			var share := float(count.get(t, 0)) / n
 			check(share >= 0.8 / (span.y - span.x + 1), "relaxed %s: tier %d gets %.0f%% of levels" % [band, t, 100.0 * share])
@@ -92,7 +92,11 @@ func test_6_3_plans_follow_the_sawtooth_daily_and_bands() -> void:
 		check_eq(plan.tier, Tuning.tier_for_level(n), "level %d tier" % n)
 		check_eq(plan.slack, Tuning.slack_for_level(n), "level %d slack" % n)
 	var daily := Generator.plan_for(LevelData.DAILY, 20261019, "")
-	check(daily.tier == 6 and daily.slack == 1 and daily.group == "medium", "the daily is tier 6, slack 1, medium")
+	check(daily.tier == 5 and daily.slack == 1 and daily.group == "medium", "the daily is tier 5, slack 1, medium")
+	check(daily.bands, "the daily holds its tier's bands (G11)")
+	for band: String in Tuning.BANDS:
+		check(not Generator.plan_for(LevelData.RELAXED, 3, band).bands, "Relaxed %s skips G11" % band)
+	check(Generator.plan_for(LevelData.NUMBERED, 40, "").bands, "numbered levels hold G11")
 
 
 func test_g1_to_g6_hold_and_every_level_is_solved() -> void:
@@ -151,6 +155,9 @@ func test_g1_to_g6_hold_and_every_level_is_solved() -> void:
 		# G10 and the level's own tray (GDD 6.8).
 		check_eq(level.tray_size, plan.tray, "%s: the tier's tray" % where)
 		check_eq(Generator.peak_holds(level, r, plan.peak, 400000), 1, "%s: G10, every solution holds at least %d in the tray at once" % [where, plan.peak])
+		# G11 where the plan asks for it: measured again from scratch, each share in its band.
+		if plan.bands:
+			_check_bands(level, r, spec, where)
 	print("        %d levels made, %d from a fallback" % [requests.size(), fell])
 
 
@@ -159,41 +166,26 @@ func test_g9a_survival_needed_follows_the_gdd_table() -> void:
 	var table := {27: 9, 28: 10, 30: 10, 31: 11, 33: 11, 34: 12, 36: 12}
 	for n: int in table:
 		check_eq(Generator.survival_needed(n), table[n], "%d screws" % n)
-	check_eq(str(Generator.SURVIVAL_TIERS), "[7, 8]", "G9a is required on tiers 7 and 8 (GDD 6.4.1 as proposed)")
+	# Version 8: the test players' bands (G11) take G9's place, so no tier requires it.
+	check(Generator.SURVIVAL_TIERS.is_empty(), "G9a is reported only")
 	check(Generator.LATE_TRAY_TIERS.is_empty(), "G9b is reported only")
 	for t: int in range(1, 11):
 		var peak := Tuning.tier(t).peak.x >= 1
-		var survival := t == 7 or t == 8
-		var expected := 3 if survival and peak else (2 if survival or peak else 1)
-		check_eq(Generator.budget_scale(t), expected, "tier %d budget scale (G9 or a peak doubles it, both triple it)" % t)
+		check_eq(Generator.budget_scale(t), 2 if peak else 1, "tier %d budget scale (a peak doubles it)" % t)
 
 
-func test_g9a_tier_7_and_8_levels_let_the_novice_survive_a_third() -> void:
+func test_g9a_is_measured_on_tiers_7_and_8() -> void:
+	# Version 8 requires G9a nowhere (SURVIVAL_TIERS is empty); the novice is still measured.
 	_ready_catalog()
-	var requests: Array[Array] = []
+	var tiers := {}
 	for n: int in range(50, 100):
 		var t := Tuning.tier_for_level(n)
-		if Generator.SURVIVAL_TIERS.has(t) and requests.size() < 10:
-			requests.append([LevelData.NUMBERED, n, ""])
-	for i: int in 6:
-		if Generator.SURVIVAL_TIERS.has(Generator.relaxed_tier("hard", i)) and requests.size() < 13:
-			requests.append([LevelData.RELAXED, i, "hard"])
-	var fell := 0
-	var tiers := {}
-	for req: Array in requests:
-		var g := Generator.make(req[0], req[1], req[2])
-		var where := LevelPrefetcher.key_for(req[0], req[1], req[2])
-		var level := g.level
-		var r := g.solve
-		tiers[level.tier] = true
-		fell += 1 if g.fell_back else 0
-		check(not r.novice_won, "%s: G4, the novice loses" % where)
-		check_eq(r.novice_taps, _novice_taps(level), "%s: the novice taps agree with PlayState" % where)
-		if Generator.SURVIVAL_TIERS.has(level.tier):
-			check(Generator.survives(level, r), "%s (tier %d, %d screws): G9a, the novice survives %d taps, needs %d" % [where, level.tier, level.screw_count(), r.novice_taps, Generator.survival_needed(level.screw_count())])
-		print("        %s tier %d %s: novice %d of %d taps (needs %d), last tray use %d, %d attempts%s" % [where, level.tier, level.blueprint_id, r.novice_taps, level.screw_count(), Generator.survival_needed(level.screw_count()), r.last_tray_use, g.attempts, ", fell back" if g.fell_back else ""])
+		if (t == 7 or t == 8) and not tiers.has(t):
+			var g := Generator.make(LevelData.NUMBERED, n, "")
+			tiers[t] = true
+			check_eq(g.short_survival + g.early_tray, 0, "level %d: nothing turned down for G9" % n)
+			check_eq(g.solve.novice_taps, _novice_taps(g.level), "level %d: the novice taps agree with PlayState" % n)
 	check(tiers.has(7) and tiers.has(8), "levels of both tiers were made")
-	check(fell < requests.size(), "not every level fell back")
 
 
 func test_g9_is_only_reported_on_tiers_9_and_10() -> void:
@@ -331,7 +323,8 @@ func test_6_8_a_stored_level_grown_to_a_larger_tray_is_measured_again() -> void:
 	_ready_catalog()
 	# The last resort, when no stored level was made with the tray asked for: the stored level
 	# grows (more slots never break its solution) and its novice and trap measure come from the
-	# level as played. On tier 8 some stored levels the novice loses with 3 slots are won with 5.
+	# level as played. On tier 8 some stored levels play differently for the novice or the
+	# careless player with 5 slots than with 3.
 	var changed := 0
 	for stored: GeneratedLevel in LevelCatalog.fallback[7]:
 		var grown := Generator.with_tray(stored.level, 5)
@@ -341,7 +334,7 @@ func test_6_8_a_stored_level_grown_to_a_larger_tray_is_measured_again() -> void:
 		check_eq([r.novice_won, r.novice_taps, r.trap], [fresh.novice_won, fresh.novice_taps, fresh.trap], "%s: measured with 5 slots" % stored.level.id)
 		check_eq([r.solution, r.fewest_tray_uses, r.peak_tray, r.last_tray_use], [stored.solve.solution, stored.solve.fewest_tray_uses, stored.solve.peak_tray, stored.solve.last_tray_use], "%s: the stored solution kept" % stored.level.id)
 		check_eq(_replay(grown, r.solution), r.fewest_tray_uses, "%s: and it replays" % stored.level.id)
-		changed += 1 if r.novice_won != stored.solve.novice_won else 0
+		changed += 1 if r.novice_won != stored.solve.novice_won or r.trap != stored.solve.trap else 0
 	check(changed >= 1, "the measure differs on some (%d), which is why it is taken again" % changed)
 	# Without a Relaxed pool, a Relaxed level gets the grown and measured level.
 	var plan := Generator.plan_for(LevelData.RELAXED, 0, "hard")
@@ -349,8 +342,9 @@ func test_6_8_a_stored_level_grown_to_a_larger_tray_is_measured_again() -> void:
 	LevelCatalog.relaxed_fallback[plan.tier - 1] = []
 	var g := GeneratedLevel.new()
 	Generator._fall_back(plan, g)
-	LevelCatalog.relaxed_fallback[plan.tier - 1] = saved
+	# The pick is made on the pool in use, so it is worked out before the Relaxed pool is back.
 	var stored: GeneratedLevel = LevelCatalog.fallback[plan.tier - 1][Generator.stored_pick(LevelData.RELAXED, 0, "hard", {})]
+	LevelCatalog.relaxed_fallback[plan.tier - 1] = saved
 	check_eq(g.level.tray_size, plan.tray, "grown to Relaxed's tray")
 	var fresh := SolveResult.new()
 	Solver.measure(g.level, fresh)
@@ -434,10 +428,53 @@ func test_6_8_skipped_boards_are_never_dealt_on_their_tier() -> void:
 		if Tuning.tier(t).skip.has(LevelCatalog.blueprints[Generator.blueprint_for(LevelData.NUMBERED, n, "")].id):
 			bad += 1
 	check_eq(bad, 0, "numbered levels 9 to 1999 dealt a board their tier skips")
+	# Relaxed easy deals the boards its tiers skip (fun-4 item 8); the other bands do not.
 	for band: String in Tuning.BANDS:
+		if band == Generator.RELAXED_EASY_BAND:
+			continue
 		for i: int in 120:
 			var t := Generator.relaxed_tier(band, i)
 			check(not Tuning.tier(t).skip.has(LevelCatalog.blueprints[Generator.blueprint_for(LevelData.RELAXED, i, band)].id), "Relaxed %s %d" % [band, i])
+
+
+func test_6_9_relaxed_easy_keeps_the_small_flat_boards() -> void:
+	# fun-4 item 8: the eleven boards with nothing (or almost nothing) covered carry no wave, so
+	# no tier with waves deals them to numbered levels or the daily, but Relaxed easy does
+	# (any screw count from 9, no skip list) and makes them without falling back.
+	_ready_catalog()
+	var flat: Array[String] = ["heart", "kite", "mug", "mushroom", "signpost", "flower", "target", "snowman", "rocket", "sailboat", "lighthouse"]
+	for id: String in flat:
+		check(LevelCatalog.blueprint_index(id) >= 0, "%s is a blueprint" % id)
+	var dealt := {}
+	for i: int in Generator.RELAXED_SCHEDULE:
+		var id := LevelCatalog.blueprints[Generator.blueprint_for(LevelData.RELAXED, i, Generator.RELAXED_EASY_BAND)].id
+		if flat.has(id) and not dealt.has(id):
+			dealt[id] = i
+	check_eq(dealt.size(), flat.size(), "Relaxed easy deals all eleven in one round of its schedule (%s)" % str(dealt.keys()))
+	for id: String in flat:
+		if not dealt.has(id):
+			continue
+		var i: int = dealt[id]
+		var g := Generator.make(LevelData.RELAXED, i, Generator.RELAXED_EASY_BAND)
+		var where := "Relaxed easy %d (%s, tier %d)" % [i, id, g.level.tier]
+		check(not g.fell_back, "%s: made, not a fallback (%s)" % [where, g.rejections()])
+		check(g.solve.solved and g.solve.complete, "%s: solved" % where)
+		check_eq(g.level.screw_count(), LevelCatalog.blueprints[LevelCatalog.blueprint_index(id)].screw_count(), "%s: every plank kept" % where)
+		check(g.level.tray_size == Tuning.relaxed_tray, "%s: Relaxed's tray" % where)
+	# Numbered levels and the daily never meet them.
+	for n: int in range(FIRST, 2000):
+		var id := LevelCatalog.blueprints[Generator.blueprint_for(LevelData.NUMBERED, n, "")].id
+		if flat.has(id):
+			check(false, "numbered level %d deals %s" % [n, id])
+			break
+	for b: int in LevelCatalog.daily_pool:
+		check(not flat.has(LevelCatalog.blueprints[b].id), "the daily pool holds %s" % LevelCatalog.blueprints[b].id)
+	for band: String in Tuning.BANDS:
+		if band == Generator.RELAXED_EASY_BAND:
+			continue
+		for i: int in Generator.RELAXED_SCHEDULE:
+			var id := LevelCatalog.blueprints[Generator.blueprint_for(LevelData.RELAXED, i, band)].id
+			check(not flat.has(id), "Relaxed %s %d deals %s" % [band, i, id])
 
 
 func test_same_seed_same_level() -> void:
@@ -474,6 +511,9 @@ func test_fallback_files_hold_good_levels_for_every_tier() -> void:
 			check_eq(Generator.peak_holds(level, stored.solve, Tuning.tier(t).peak.x, 400000), 1, "%s: G10 for tier %d" % [level.id, t])
 			# GDD 6.4.1: the stored levels of tiers that require G9 hold it too.
 			check(Generator.g9_holds(t, level, stored.solve), "%s: G9 as tier %d requires it (novice taps %d of %d, last tray use %d)" % [level.id, t, stored.solve.novice_taps, level.screw_count(), stored.solve.last_tray_use])
+			# G11: a tier with bands keeps only stored levels inside them, as measured now.
+			if Generator.uses_waves(t) and spec.has_bands():
+				_check_bands(level, stored.solve, spec, level.id)
 
 
 func test_fallbacks_hand_out_the_stored_pick_relabeled() -> void:
@@ -572,6 +612,53 @@ func test_6_4_1_no_two_levels_within_5_hand_out_the_same_stored_level() -> void:
 	check_eq(too_close, 0, "picks nearer their blueprint than the pool allows")
 
 
+func test_g7_every_tier_deals_every_board_it_suits_in_fair_shares() -> void:
+	_ready_catalog()
+	# Levels 9 to 3000 with the shipped data: each tier deals every board it suits (after its
+	# skip list), or one board per level when it has fewer levels than boards; on the late tiers
+	# (at least 4 levels per board) no board takes over a quarter of the tier, and on the others
+	# at most one level over its fair share. G7 holds throughout, and levels 9 to 60 show at
+	# least 20 boards.
+	var r := Tuning.recent_blueprints_excluded
+	var per_tier := {}
+	var last: Array[int] = []
+	var repeats := 0
+	var early := {}
+	for n: int in range(FIRST, 3001):
+		var b := Generator.blueprint_for(LevelData.NUMBERED, n, "")
+		var t := Tuning.tier_for_level(n)
+		check(LevelCatalog.suits[t - 1].has(b), "level %d: a board its tier suits" % n)
+		repeats += 1 if last.has(b) else 0
+		last.append(b)
+		if last.size() > r:
+			last.pop_front()
+		if not per_tier.has(t):
+			per_tier[t] = {}
+		var d: Dictionary = per_tier[t]
+		d[b] = int(d.get(b, 0)) + 1
+		if n <= 60:
+			early[b] = true
+	check_eq(repeats, 0, "levels within %d of each other with the same board (G7)" % r)
+	check(early.size() >= 20, "levels %d to 60 show %d boards" % [FIRST, early.size()])
+	var tiers := per_tier.keys()
+	tiers.sort()
+	for t: int in tiers:
+		var d: Dictionary = per_tier[t]
+		var suited := LevelCatalog.suits[t - 1].size()
+		var levels := 0
+		var most := 0
+		for b: int in d:
+			levels += int(d[b])
+			most = maxi(most, int(d[b]))
+		check_eq(d.size(), mini(levels, suited), "tier %d: boards dealt over %d levels, of %d it suits" % [t, levels, suited])
+		if levels >= 4 * suited:
+			check(most * 4 <= levels, "tier %d: the most used board has %d of %d levels, over a quarter" % [t, most, levels])
+		else:
+			@warning_ignore("integer_division")
+			var fair := (levels + suited - 1) / suited
+			check(most <= fair + 1, "tier %d: the most used board has %d of %d levels (fair share %d)" % [t, most, levels, fair])
+
+
 func test_g7_numbered_schedule_repeats_its_period_without_a_repeat_at_the_wrap() -> void:
 	_ready_catalog()
 	var schedule := LevelCatalog.numbered_schedule
@@ -590,6 +677,126 @@ func test_g7_numbered_schedule_repeats_its_period_without_a_repeat_at_the_wrap()
 	for t: int in [Tuning.tier_for_level(periodic), Tuning.tier_for_level(periodic + 1)]:
 		for b: int in LevelCatalog.suits[t - 1]:
 			check(used.has(b), "%s (tier %d) is dealt in the repeating part" % [LevelCatalog.blueprints[b].id, t])
+
+
+func test_g11_attempt_i_is_a_pure_function_of_the_plan_and_i() -> void:
+	_ready_catalog()
+	for n: int in [12, 27, 58]:
+		var plan := Generator.plan_for(LevelData.NUMBERED, n, "")
+		check(Generator.uses_waves(plan.tier), "level %d: tier %d has waves" % [n, plan.tier])
+		# In a row, sharing the varied boards, as _try_waves makes them.
+		var row := GeneratedLevel.new()
+		var boards := {}
+		var before := row.reason_counts()
+		var in_row: Array = []
+		for i: int in 8:
+			var kept := Generator.attempt(plan, i, row, null, boards)
+			var after := row.reason_counts()
+			var delta := PackedInt32Array()
+			for j: int in after.size():
+				delta.append(after[j] - before[j])
+			before = after
+			in_row.append([kept, delta, row.level.fingerprint() if kept else ""])
+			row.level = null
+		# Each alone, on a fresh record and no boards: the same outcome, for the same reason.
+		for i: int in [7, 3, 0, 5]:
+			var alone := GeneratedLevel.new()
+			var kept := Generator.attempt(plan, i, alone)
+			check_eq([kept, alone.reason_counts(), alone.level.fingerprint() if kept else ""], in_row[i], "level %d attempt %d alone and in a row" % [n, i])
+			check_eq(alone.attempts, 1, "one attempt counted")
+
+
+func test_g11_a_kept_level_is_the_same_twice_and_names_its_attempt() -> void:
+	_ready_catalog()
+	var kept := 0
+	for n: int in [9, 13, 22, 33]:
+		var a := Generator.make(LevelData.NUMBERED, n, "")
+		var b := Generator.make(LevelData.NUMBERED, n, "")
+		check_eq([a.level.fingerprint(), a.attempt, a.attempts, a.waves], [b.level.fingerprint(), b.attempt, b.attempts, b.waves], "level %d twice" % n)
+		if a.fell_back:
+			continue
+		kept += 1
+		if a.by_hint:
+			# Made from the hints table: the hinted attempt alone.
+			check(a.attempt == a.hint and a.attempts == 1, "level %d: kept the hinted attempt %d alone (%d of %d)" % [n, a.hint, a.attempt, a.attempts])
+		else:
+			check(a.attempt >= 0 and a.attempt < a.attempts, "level %d: kept attempt %d of %d" % [n, a.attempt, a.attempts])
+		var again := GeneratedLevel.new()
+		check(Generator.attempt(Generator.plan_for(LevelData.NUMBERED, n, ""), a.attempt, again), "level %d: its attempt alone is kept too" % n)
+		check_eq(again.level.fingerprint() if again.level != null else "", a.level.fingerprint(), "level %d: the same level" % n)
+		# The coloring's walk is kept (for a later check of how levels end): a win, every screw once.
+		check_eq(a.walk.size(), a.level.screw_count(), "level %d: the walk takes every screw" % n)
+		var state := PlayState.start(a.level)
+		var ok := true
+		for s: int in a.walk:
+			ok = ok and state.tap(s).ok
+		check(ok and state.status() == PlayState.WON, "level %d: the kept walk replays as a win" % n)
+		check(a.last_wave_at >= -1 and a.last_wave_at < a.level.screw_count(), "level %d: the last wave fired at %d" % [n, a.last_wave_at])
+	print("        %d of 4 kept without a fallback" % kept)
+
+
+func test_g11_relaxed_levels_skip_the_bands() -> void:
+	_ready_catalog()
+	# Relaxed plays a tier's levels with Relaxed's tray, so its attempts never ask a test player.
+	var asked := 0
+	var made := 0
+	for band: String in Tuning.BANDS:
+		for i: int in 3:
+			var g := Generator.make(LevelData.RELAXED, i, band)
+			made += 1
+			for p: int in 3:
+				asked += g.band_high[p] + g.band_low[p]
+			check(g.level != null and g.solve.solved and g.solve.complete, "Relaxed %s %d: solved" % [band, i])
+	check_eq(asked, 0, "no Relaxed attempt was turned down for a band, of %d levels" % made)
+	# The same tier and board with bands turns attempts down for them.
+	var t := 6
+	var b := LevelCatalog.suits[t - 1][0]
+	var banded := Generator.make_forced(t, b, 4242, false, 20)
+	var relaxed := Generator.make_forced(t, b, 4242, true, 20)
+	var counted := 0
+	for p: int in 3:
+		counted += banded.band_high[p] + banded.band_low[p]
+		check_eq(relaxed.band_high[p] + relaxed.band_low[p], 0, "relaxed make_forced asks no player %d" % p)
+	check(counted > 0 or banded.attempt == 0, "the banded one does ask them")
+
+
+func test_g11_an_old_tuning_file_still_makes_levels() -> void:
+	_ready_catalog()
+	var errors := PackedStringArray()
+	check(Tuning.load_text(FileAccess.get_file_as_string("res://tests/logic/fixtures/tuning-v6.json"), errors), "the version 6 fixture loads: %s" % "; ".join(errors))
+	LevelCatalog._sort_blueprints()
+	var made := 0
+	for t: int in [2, 5, 8]:
+		check(not Generator.uses_waves(t), "tier %d has no waves in the old file" % t)
+		var b := LevelCatalog.suits[t - 1][0]
+		var g := Generator.make_forced(t, b, 777 + t)
+		if g.level == null:
+			continue
+		made += 1
+		check(g.solve.solved and g.solve.complete, "tier %d: solved" % t)
+		check_eq(_replay(g.level, g.solve.solution), g.solve.fewest_tray_uses, "tier %d: the solution replays" % t)
+		check_eq(g.attempt, -1, "tier %d: made the version 7 way (no attempt index)" % t)
+	check(Tuning.load_text(FileAccess.get_file_as_string(Tuning.PATH), errors), "data/tuning.json loads again")
+	LevelCatalog._sort_blueprints()
+	check(made >= 2, "the old file made levels (%d of 3)" % made)
+
+
+## G11: each test player the tier has a band for, measured on a fresh solver, wins a share of its
+## games inside the band (whole percents compared as whole numbers), and a measured share in
+## the result agrees.
+func _check_bands(level: LevelData, r: SolveResult, spec: Tuning.TierSpec, where: String) -> void:
+	var solver := Solver.prepared(level)
+	for p: int in 3:
+		var band := spec.band(p)
+		if band.x < 0:
+			continue
+		var share := solver.share(p)
+		var games: int = Solver.PLAYER_GAMES[p]
+		var won := int(round(share * games))
+		check(band.x * games <= 100 * won and 100 * won <= band.y * games, "%s: G11 %s wins %d of %d, band %d to %d" % [where, Solver.PLAYER_NAMES[p], won, games, band.x, band.y])
+		var stored: float = [1.0 - r.trap if r.trap >= 0.0 else -1.0, r.one_ahead, r.digger][p]
+		if stored >= 0.0:
+			check_eq(stored, share, "%s: the result's %s share" % [where, Solver.PLAYER_NAMES[p]])
 
 
 func _replay(level: LevelData, solution: PackedInt32Array) -> int:

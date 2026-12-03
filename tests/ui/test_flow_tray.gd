@@ -68,11 +68,12 @@ func test_the_shrink_line_shows_once_on_the_first_smaller_level() -> void:
 	tap("Quit to title")
 	tap("Play")
 	await in_state(AppFlow.State.LEVEL)
-	check_eq(fake().tray_notes.size(), 0, "a fresh scene was not told again")
+	check(not fake().tray_notes.has(NOTE), "a fresh scene was not told the shrink line again")
 	# Retry never shows it.
 	fake().lose()
+	var before := fake().tray_notes.size()
 	tap("Retry")
-	check_eq(fake().tray_notes.size(), 0, "not on Retry")
+	check_eq(fake().tray_notes.size(), before, "nothing new on Retry")
 
 
 func test_the_shrink_line_is_not_for_replays_daily_or_relaxed() -> void:
@@ -112,7 +113,8 @@ func test_the_tray_closes_when_next_arrives_at_a_smaller_tray() -> void:
 	tap("Next")
 	check(await in_state(AppFlow.State.LEVEL), "level %d" % first)
 	check_eq(fake().tray_closings, 1, "the tray closes on arrival by Next")
-	check_eq(fake().tray_notes, [NOTE], "and the line shows too")
+	check_eq(fake().tray_notes.count(NOTE), 1, "and the shrink line shows too, once")
+	check_eq(fake().tray_notes[-1], NOTE, "as the line of this level (level 11 may have shown its own habit line)")
 
 
 func test_a_gift_is_given_once_and_shown_on_the_clear_screen() -> void:

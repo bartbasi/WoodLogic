@@ -49,11 +49,37 @@ extends RefCounted
 ## random free screw, which goes to the tray. The playouts use a RandomNumberGenerator with a
 ## fixed seed, so the measure is the same everywhere.
 ##
+## The test players (G11, generator version 8). Three players of rising skill, each a fixed
+## number of games (PLAYER_GAMES) from a RandomNumberGenerator with a fixed seed of its own
+## (PLAYER_SEEDS), so a player's share of games won depends on the level alone. Each taps a
+## random free screw that fits an open box when there is one, and has lost when nothing fits and
+## the tray is full. When nothing fits and the tray has room:
+## - CARELESS taps a random free screw (to the tray). Its games are the trap measure's
+##   playouts, so its share won is exactly 1 - trap.
+## - ONE_AHEAD taps the screw after whose tray tap the most free screws fit an open box; ties go
+##   to the most screws newly free after it, then at random.
+## - DIGGER looks for the shortest runs of tray taps, as long as the tray has room, after which
+##   some free screw fits, and taps the first screw of one: of the runs that take the most screws
+##   whose color is one of the next Tuning.preview boxes in the queue, a random first tap among
+##   theirs. With no such run, a random free screw.
+## Tray taps never change the boxes, so a run's outcome depends only on which screws it takes:
+## the digger searches sets of screws, breadth first, and stops at the first size that fits.
+##
 ## The model here mirrors PlayState's rules for speed; tests replay every solution in
 ## PlayState and compare the two on many random games.
 
 const TRAP_PLAYOUTS := 32
 const TRAP_SEED := 20261019
+## The test players, by index (Tuning.TierSpec.band takes the same).
+const CARELESS := 0
+const ONE_AHEAD := 1
+const DIGGER := 2
+const PLAYER_NAMES: Array[String] = ["careless", "one ahead", "digger"]
+const PLAYER_GAMES: Array[int] = [TRAP_PLAYOUTS, 16, 16]
+const PLAYER_SEEDS: Array[int] = [TRAP_SEED, 20261203, 20261204]
+## The most sets of screws the digger looks at for one size of run (a count, so the same on every
+## phone; with the trays of version 8 it is never reached).
+const MAX_DIG_SETS := 4096
 const MOVE_BITS := 6
 const MOVE_MASK := 63
 ## Planks with more holes than this use a slower path for covering (a plank's table holds an
@@ -110,6 +136,11 @@ var _bit_index := {}
 ## Set by _child: the new tray counts, and whether the screw went to the tray.
 var _child_aux: int
 var _child_tray: bool
+## Per color: the screws of that color (the test players' "fits an open box" in one mask).
+var _color_mask := PackedInt64Array()
+## Set by share when it stops early: 1 the player won too often for the band, -1 too rarely,
+## 0 the share is the full measure.
+var band_miss: int = 0
 
 
 ## Solves a level: the fewest tray uses, a solution and where its last tray use falls, the
@@ -155,6 +186,211 @@ static func measure(level: LevelData, result: SolveResult, with_trap: bool = tru
 		solver._measure(result, with_trap)
 	@warning_ignore("integer_division")
 	result.ms += (Time.get_ticks_usec() - started) / 1000
+
+
+## A solver set up for this level, so the generator can play its test players and search it
+## without setting it up again for each. Null (and an error logged) if the level cannot be
+## modeled.
+static func prepared(level: LevelData) -> Solver:
+	var solver := Solver.new()
+	return solver if solver._setup(level) else null
+
+
+## Adds the test players' shares to a result: trap (as 1 minus the careless player's share),
+## one_ahead and digger, each the full measure. For tools and tests; the generator measures
+## only the players a tier names (see share).
+static func measure_players(level: LevelData, result: SolveResult) -> void:
+	var started := Time.get_ticks_usec()
+	var solver := prepared(level)
+	if solver != null:
+		result.trap = 1.0 - solver.share(CARELESS)
+		result.one_ahead = solver.share(ONE_AHEAD)
+		result.digger = solver.share(DIGGER)
+	@warning_ignore("integer_division")
+	result.ms += (Time.get_ticks_usec() - started) / 1000
+
+
+## The novice's taps on this prepared solver's level (GDD 6.4; the screw count when it wins).
+func novice_taps() -> int:
+	return _playout(null)
+
+
+## The search of search_only, on this prepared solver (with the safe move rule).
+func search(max_states: int, max_tray_uses: int = -1, stop: GenerationStop = null) -> SolveResult:
+	var started := Time.get_ticks_usec()
+	var result := SolveResult.new()
+	_prune = true
+	_stop = stop
+	_search(max_states, result, max_tray_uses)
+	_stop = null
+	@warning_ignore("integer_division")
+	result.ms = (Time.get_ticks_usec() - started) / 1000
+	return result
+
+
+## A test player's share of its PLAYER_GAMES games won, from 0 to 1 (see the top of this file).
+## With a band ([low, high] in whole percent, both ends inclusive; x -1 for none) the games stop
+## as soon as the share can no longer land inside it, and -1.0 comes back, with band_miss saying
+## which way. A share inside the band is always the full measure, and the games played are the
+## same either way, so the answer depends on the level alone.
+func share(player: int, band: Vector2i = Vector2i(-1, -1)) -> float:
+	band_miss = 0
+	var games: int = PLAYER_GAMES[player]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = PLAYER_SEEDS[player]
+	var won := 0
+	for i: int in games:
+		if _game(player, rng):
+			won += 1
+		if band.x >= 0:
+			# In percent the share is 100 * won / games, inside when low * games <= 100 * won <=
+			# high * games: whole numbers, so no rounding decides it.
+			if 100 * won > band.y * games:
+				band_miss = 1
+				return -1.0
+			if 100 * (won + games - 1 - i) < band.x * games:
+				band_miss = -1
+				return -1.0
+	return float(won) / games
+
+
+## One game of a test player from the start; true if it wins.
+func _game(player: int, rng: RandomNumberGenerator) -> bool:
+	if player == CARELESS:
+		return _playout(rng) == _n
+	var key := _start_key
+	var aux := 0
+	while key & _ob_mask != 0:
+		var ob := key & _ob_mask
+		var loose := _free(ob)
+		var fit_mask := _fit_mask(key)
+		var pick := 0
+		if loose & fit_mask != 0:
+			pick = _random_bit(loose & fit_mask, rng)
+		elif (aux >> _tt_shift) >= _tray_size:
+			return false
+		elif player == ONE_AHEAD:
+			pick = _one_ahead_pick(ob, loose, fit_mask, rng)
+		else:
+			pick = _digger_pick(key, aux, loose, fit_mask, rng)
+		key = _child(key, aux, _bit_index[pick])
+		aux = _child_aux
+	return true
+
+
+## The screws that fit an open box in this state, on the board or not.
+func _fit_mask(key: int) -> int:
+	var bx := key >> _box_shift
+	var mask := 0
+	for j: int in _k:
+		var code := (bx >> (j * _bb)) & _bm
+		if code != 0:
+			mask |= _color_mask[_code_color[code]]
+	return mask
+
+
+## The one ahead player's tray tap (as a bit): the most free screws fitting after it, then the
+## most newly free, then at random.
+func _one_ahead_pick(ob: int, loose: int, fit_mask: int, rng: RandomNumberGenerator) -> int:
+	var best := 0
+	var best_score := -1
+	var ties := 0
+	var rest := loose
+	while rest != 0:
+		var b := rest & -rest
+		rest ^= b
+		var after := _free(ob & ~b)
+		var score := _count(after & fit_mask) * 64 + _count(after & ~loose)
+		if score > best_score:
+			best_score = score
+			best = b
+			ties = 1
+		elif score == best_score:
+			ties += 1
+			if rng.randi_range(0, ties - 1) == 0:
+				best = b
+	return best
+
+
+## The digger's tray tap (as a bit). Breadth first over the sets of screws a run of tray taps can
+## take, each set once (the board it leaves is the key), carrying the first taps that can start
+## it; the first size at which some set leaves a fitting free screw decides.
+func _digger_pick(key: int, aux: int, loose: int, fit_mask: int, rng: RandomNumberGenerator) -> int:
+	var room := _tray_size - (aux >> _tt_shift)
+	var ob := key & _ob_mask
+	var qi := (key >> _n) & _qi_mask
+	var soon := 0
+	for j: int in range(qi, mini(qi + Tuning.preview, _q)):
+		soon |= _color_mask[_queue[j]]
+	var masks := PackedInt64Array()
+	var firsts := PackedInt64Array()
+	var rest := loose
+	while rest != 0:
+		var b := rest & -rest
+		rest ^= b
+		masks.append(ob & ~b)
+		firsts.append(b)
+	var frees := PackedInt64Array()
+	for depth: int in range(1, room + 1):
+		var best_soon := -1
+		var best_firsts := 0
+		frees.resize(masks.size())
+		for i: int in masks.size():
+			var m := masks[i]
+			var f := _free(m)
+			frees[i] = f
+			if f & fit_mask != 0:
+				var s := _count(ob & ~m & soon)
+				if s > best_soon:
+					best_soon = s
+					best_firsts = firsts[i]
+				elif s == best_soon:
+					best_firsts |= firsts[i]
+		if best_firsts != 0:
+			return _random_bit(best_firsts, rng)
+		if depth == room:
+			break
+		var index := {}
+		var next_masks := PackedInt64Array()
+		var next_firsts := PackedInt64Array()
+		for i: int in masks.size():
+			var m := masks[i]
+			var f := frees[i]
+			while f != 0 and next_masks.size() < MAX_DIG_SETS:
+				var b := f & -f
+				f ^= b
+				var m2 := m & ~b
+				var at: int = index.get(m2, -1)
+				if at < 0:
+					index[m2] = next_masks.size()
+					next_masks.append(m2)
+					next_firsts.append(firsts[i])
+				else:
+					next_firsts[at] |= firsts[i]
+		masks = next_masks
+		firsts = next_firsts
+		if masks.is_empty():
+			break
+	return _random_bit(loose, rng)
+
+
+## A random set bit of mask (not 0), each equally likely.
+static func _random_bit(mask: int, rng: RandomNumberGenerator) -> int:
+	var k := rng.randi_range(0, _count(mask) - 1)
+	var rest := mask
+	while k > 0:
+		rest &= rest - 1
+		k -= 1
+	return rest & -rest
+
+
+## How many bits are set.
+static func _count(mask: int) -> int:
+	var c := 0
+	while mask != 0:
+		mask &= mask - 1
+		c += 1
+	return c
 
 
 func _measure(result: SolveResult, with_trap: bool = true) -> void:
@@ -317,6 +553,10 @@ func _setup(level: LevelData) -> bool:
 			if last_box[_colors[t]] < qi:
 				mask |= 1 << t
 		_arrived[qi] = mask
+	_color_mask.resize(colors)
+	_color_mask.fill(0)
+	for t: int in _n:
+		_color_mask[_colors[t]] |= 1 << t
 	# Bit tables.
 	for v: int in 256:
 		_byte_off.append(_byte_bits.size())
@@ -599,8 +839,6 @@ func _playout(rng: RandomNumberGenerator, from_key: int = -1, from_aux: int = 0)
 	var key := _start_key if from_key < 0 else from_key
 	var aux := 0 if from_key < 0 else from_aux
 	var taps := 0
-	var fits := PackedInt32Array()
-	var others := PackedInt32Array()
 	while key & _ob_mask != 0:
 		var pick := -1
 		if rng == null:
@@ -608,21 +846,16 @@ func _playout(rng: RandomNumberGenerator, from_key: int = -1, from_aux: int = 0)
 			if pick < 0:
 				return taps
 		else:
+			# The fitting free screws and the others, each in screw id order, by bit masks: the
+			# k-th set bit is the k-th screw of the list, so one draw picks the same screw.
 			var loose := _free(key & _ob_mask)
-			fits.clear()
-			others.clear()
-			for s: int in _n:
-				if loose & (1 << s):
-					if _fits(key, s):
-						fits.append(s)
-					else:
-						others.append(s)
-			if not fits.is_empty():
-				pick = fits[rng.randi_range(0, fits.size() - 1)]
+			var fitting := loose & _fit_mask(key)
+			if fitting != 0:
+				pick = _bit_index[_random_bit(fitting, rng)]
 			elif (aux >> _tt_shift) >= _tray_size:
 				return taps
 			else:
-				pick = others[rng.randi_range(0, others.size() - 1)]
+				pick = _bit_index[_random_bit(loose, rng)]
 		key = _child(key, aux, pick)
 		aux = _child_aux
 		taps += 1

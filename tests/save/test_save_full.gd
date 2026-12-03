@@ -137,6 +137,43 @@ func test_the_tray_note_flag_round_trips_and_defaults_to_not_shown() -> void:
 	check(not again.tray_note_shown(), "a reset shows it again")
 
 
+func test_habit_seen_round_trips_only_rises_and_resets() -> void:
+	var s := _new_save("habit")
+	check_eq(s.habit_seen(), 0, "0 at first")
+	s.mark_habit_seen(5)
+	s.mark_habit_seen(2)
+	check_eq(s.habit_seen(), 5, "never lowered")
+	s.mark_habit_seen(99)
+	check_eq(s.habit_seen(), 10, "clamped to 10")
+	var again := _new_save("habit")
+	check_eq(again.habit_seen(), 10, "saved")
+	check(again.problems.is_empty(), "no problems")
+	again.reset_progress()
+	check_eq(again.habit_seen(), 0, "a reset sets it back to 0")
+
+
+func test_an_older_save_without_habit_seen_loads_clean() -> void:
+	var s := _new_save("habit_old")
+	var f := FileAccess.open(s.dir + "progress.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"format": 1, "next_level": 30, "highest_cleared": 29, "shrink_line_shown": true}))
+	f.close()
+	s.load_all()
+	check_eq(s.habit_seen(), 0, "0")
+	check(s.tray_note_shown(), "the rest is kept")
+	check(s.problems.is_empty(), "no problem reported")
+
+
+func test_a_bad_habit_seen_falls_back_to_0() -> void:
+	var s := _new_save("habit_bad")
+	for bad: Variant in ["6", 11, -1, 2.5, null, [3], true]:
+		var f := FileAccess.open(s.dir + "progress.json", FileAccess.WRITE)
+		f.store_string(JSON.stringify({"habit_seen": bad}))
+		f.close()
+		s.load_all()
+		check_eq(s.habit_seen(), 0, "bad value %s gives 0" % str(bad))
+		check(not s.problems.is_empty(), "and is reported: %s" % str(bad))
+
+
 func test_a_gift_is_granted_once_in_one_write() -> void:
 	var s := _new_save("gift")
 	check(s.grant_gift(50, {"undo": 2, "extra_slot": 1}), "granted")
