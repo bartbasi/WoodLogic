@@ -76,13 +76,30 @@ func test_a_run_is_reproducible() -> void:
 
 
 func test_estimate_tier_follows_the_tuning_table() -> void:
-	check_eq(BotLevels.estimate_tier(9, 2, 1), 1, "9 screws")
-	check_eq(BotLevels.estimate_tier(12, 2, 1), 1, "12 screws, 2 colors")
-	check_eq(BotLevels.estimate_tier(14, 3, 2), 2, "14 screws")
-	check_eq(BotLevels.estimate_tier(25, 5, 4), 6, "25 screws, 5 colors")
-	check_eq(BotLevels.estimate_tier(36, 7, 4), 9, "36 screws, 7 colors")
-	check_eq(BotLevels.estimate_tier(36, 8, 5), 10, "36 screws, 8 colors")
+	# The tier rows move with the data (Phase 8 changed every screw range), so this reads them
+	# instead of pinning sizes. What it proves: the estimate always names a tier whose row holds the
+	# level when any row does, and names the one tier that holds it when only one does.
+	for spec: Tuning.TierSpec in Tuning.tiers:
+		for screws: int in [spec.screws.x, spec.screws.y]:
+			for colors: int in [spec.colors.x, spec.colors.y]:
+				for layers: int in [spec.layers.x, spec.layers.y]:
+					var got := Tuning.tier(BotLevels.estimate_tier(screws, colors, layers))
+					check(screws >= got.screws.x and screws <= got.screws.y and colors >= got.colors.x and colors <= got.colors.y and layers >= got.layers.x and layers <= got.layers.y, "%d screws, %d colors, %d layers (a corner of tier %d) estimated as tier %d, whose row does not hold it" % [screws, colors, layers, spec.tier, got.tier])
+	var unique_cases := 0
+	for screws: int in range(1, 41):
+		for colors: int in range(1, 9):
+			for layers: int in [1, 3, 5]:
+				var holding: Array[int] = []
+				for spec: Tuning.TierSpec in Tuning.tiers:
+					if screws >= spec.screws.x and screws <= spec.screws.y and colors >= spec.colors.x and colors <= spec.colors.y and layers >= spec.layers.x and layers <= spec.layers.y:
+						holding.append(spec.tier)
+				if holding.size() == 1:
+					unique_cases += 1
+					check_eq(BotLevels.estimate_tier(screws, colors, layers), holding[0], "%d screws, %d colors, %d layers: only tier %d holds it" % [screws, colors, layers, holding[0]])
+	check(unique_cases >= 20, "%d sizes that exactly one tier holds were looked at" % unique_cases)
+	# Outside the table: the first tier below it, the last above it.
 	check_eq(BotLevels.estimate_tier(3, 1, 1), 1, "a tiny level")
+	check_eq(BotLevels.estimate_tier(Tuning.tiers[Tuning.tiers.size() - 1].screws.y + 6, 8, 5), Tuning.tiers.size(), "a level larger than any tier's")
 	check_eq(BotLevels.group_of_tier(1), "Easy", "tier 1")
 	check_eq(BotLevels.group_of_tier(5), "Medium", "tier 5")
 	check_eq(BotLevels.group_of_tier(8), "Hard", "tier 8")

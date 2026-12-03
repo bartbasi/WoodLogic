@@ -324,3 +324,62 @@ estimates). No rebuild tonight; GDD 12 item 22g now treats levels 9 to 11 as the
 allows a fresh measure 10 points outside a band. For Bart, low priority, next version: confirm a
 kept attempt with 128 more careless games whenever its 32 game share is within 10 points of a
 band edge. That changes every level, so it waits for a planned rebuild.
+
+## Session 5: QA 7 and a correction pass (3 December 2026)
+
+QA passed every Phase 8 item (docs/reviews/qa-7.md). Its findings showed the GDD promising more
+than the game does in three places, so I corrected the words. No number in data/ changed.
+
+**What I changed in docs/GDD.md.**
+- 6.9.4: the wrong moves column is now "at most" (tray minus the tier's `peak` floor), with QA's
+  measured mean and least beside it, and a short reason why the waves push the true peak above
+  the floor. The paragraph on Bart's schedule now says that levels 21 to 40 measure below his
+  line. 6.9.2's column says "least peak (floor)".
+- 6.9.3 gains an "As built" bullet (leaks, waves not built, tight endings by tier), and 6.9.5 and
+  section 0 no longer say the waves spread the squeeze through every level.
+- 6.9.11 gains QA's fresh band numbers and the outliers, with why kept levels lean.
+- Section 10 describes the per tier deal with QA's largest shares; 6.9.6 and section 10 now say
+  the Daily is tier 5 with 9 boards (they said 12 boards, and tier 6).
+- Section 12: 22b reports the wrong moves forgiven; 22d states the lean with QA's numbers; 22f
+  adds the fair deal check QA already runs; 26 says tier 5; 22g's level 11 example now gives the
+  final build's numbers (careless 39 to 40 percent against the generator's 44, random 52 to 53,
+  one ahead 67 against 75 and up). Session 4's 58.8 percent was the level 11 of an earlier build.
+
+**Point 1, wrong moves forgiven: my recommendation.** Levels 21 to 30 that forgive no wrong move
+are fair but a little steep, and not a reason to hold Phase 8. Fair, because every loss is a tray
+tap the player chose with the colors in view, the generator's digger wins about 97 percent of 21
+to 30 ((9 x 16 + 11) / 160 = 0.97), Retry is free and the levels are 18 to 24 screws. Steep,
+because level 21 brings three new things at once (3 slots, two deep digs, and sometimes no
+slack), and the one ahead player, which plays the way levels 11 to 20 taught, wins only 36
+percent there. Bart's "2 wrong moves from 21" can't come back on tier 5 without losing the rung:
+a depth 2 wave already holds 2 of the 3 slots, so forgiving 2 would mean depth 1 waves only,
+which is the "too simple" he wrote about. In the next planned rebuild I would add a ceiling on
+the true least peak of 2 on tiers 5 and 6 (as a tuning key, for example `"peak_max": 2`), so every
+level from 21 to 34 and every level up to 49 except tier 7's hard levels forgives at least one
+wrong move. No ceiling from tier 7 up. Before adopting it the engine should measure the keep
+rate on the 300 attempt profile; if a tier drops under 6 boards or its keep rate halves, it comes
+back to me.
+
+**Point 2, the band edges: my recommendation.** Take more games before a level is kept, not wider
+bands. The cause is selection on noise: the offline search tries many attempts and keeps the
+first whose 16 game sample lands inside, and a level that is really at 23 percent shows 0 of 16
+with chance 0.77^16, about 1.5 percent, often enough to be kept. A second look fixes that: when
+a share is within 10 points of a band edge, play 64 more one ahead games (and 128 more careless
+games, my session 4 point) and judge on the total. At 80 one ahead games a level at 23 percent
+shows 4 wins or fewer (the 5 percent top of tier 10) far less than once in a thousand. Widening
+the one ahead tops of tiers 7 to 10 by 10 points (QA's other option) would change the rungs for
+every level to admit 2 levels in 193, would blur the four top rungs that point 1 kept apart, and
+would not touch level 11, which is under its floor. The phone judges each hinted level in full,
+so it plays the extra games too: the engine should measure that, and keep the slowest level
+near QA's 1.3 seconds. Not urgent: 97 percent of levels sit inside the widened bands, and levels
+70 and 110 are easier than their band, which a player meets as an unplanned breather. Level 11
+is the one I would fix first, as the first level that asks for a choice.
+
+**Where I differ.**
+- With my own earlier words: session 2 said plans of two or three waves "still squeeze again
+  later". QA's wave report shows that holds on 20 to 33 percent of tier 4 and 5 levels, so I
+  overstated it; the GDD now says so. G11b (point 2) matters more than I thought.
+- With QA, small: F3 is rated Low, and I agree for safety, but it is a broken promise in a
+  number Bart chose, so I put it first for him. QA calls the owl "one of the 5 boards of tier 5";
+  tier 5 deals 9 (bridge, owl, pagoda, tree, balloon, rings, bricks, crane, weave).
+- With QA's F1 fix: I prefer the second look over wider bands, for the reasons above.

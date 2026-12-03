@@ -23,91 +23,129 @@ func _flat() -> String:
 	return out
 
 
-## GDD 6.3 as numbers: the base of each level range, and the step by (N - 1) mod 5. Worked out
-## here, not read from Tuning, so a change to the data or the reader shows up.
+## GDD 6.3 (Phase 8) as numbers: its table of ranges, read from the GDD text as [first level,
+## tiers] rows. A cell with one tier is that tier for every level of the range; a cell with five
+## cycles by (N - 1) mod 5. Read from the GDD, not from Tuning, so a change to the data or the
+## reader shows up. (tests/bots/test_qa7_schedule.gd also pins the schedule written out by hand.)
+func _gdd_ranges() -> Array[Array]:
+	var out: Array[Array] = []
+	var lines := _text().split("\n")
+	for i: int in lines.size() - 2:
+		if not (lines[i].begins_with("| Levels | 9, 10 |") and lines[i + 2].begins_with("| tiers |")):
+			continue
+		var header := lines[i].split("|")
+		var row := lines[i + 2].split("|")
+		for c: int in range(2, header.size() - 1):
+			var tiers: Array[int] = []
+			for part: String in row[c].split(","):
+				tiers.append(part.strip_edges().to_int())
+			out.append([header[c].strip_edges().get_slice(" ", 0).get_slice(",", 0).to_int(), tiers])
+		break
+	return out
+
+
 func _gdd_tier(n: int) -> int:
-	var bases: Array[Vector2i] = [Vector2i(9, 1), Vector2i(11, 3), Vector2i(12, 4), Vector2i(14, 3), Vector2i(16, 5), Vector2i(19, 4), Vector2i(21, 6), Vector2i(50, 8), Vector2i(100, 10)]
-	var steps: Array[int] = [-1, -1, -1, 0, 0]
-	var base := 0
-	for pair: Vector2i in bases:
-		if n >= pair.x:
-			base = pair.y
-	return clampi(base + steps[(n - 1) % 5], 1, 10)
+	var tiers: Array = []
+	for r: Array in _gdd_ranges():
+		if n >= int(r[0]):
+			tiers = r[1]
+	if tiers.size() == 1:
+		return int(tiers[0])
+	return int(tiers[(n - 1) % 5]) if tiers.size() == 5 else -1
 
 
-func test_acc_21_tier_of_level_matches_gdd_6_3_for_9_to_30_and_100_to_110() -> void:
-	# The GDD lists levels 9 to 30 in full: "9: 1, 10: 1, 11: 2, ...".
-	var at := _text().find("Levels 9 to 30 in full:")
-	check(at >= 0, "the GDD has the 9 to 30 list")
-	var chunk := _text().substr(at, 400).replace("\n", " ")
-	var listed := {}
-	for part: String in chunk.trim_prefix("Levels 9 to 30 in full:").split(".")[0].split(","):
-		var pair := part.strip_edges().split(":")
-		if pair.size() == 2 and pair[0].strip_edges().is_valid_int():
-			listed[pair[0].strip_edges().to_int()] = pair[1].strip_edges().to_int()
-	check_eq(listed.size(), 22, "22 levels listed in the GDD")
-	for n: int in range(9, 31):
-		check_eq(Tuning.tier_for_level(n), listed.get(n, -1), "tier of level %d (the GDD's list)" % n)
-		check_eq(_gdd_tier(n), listed.get(n, -1), "tier of level %d (the formula worked out here)" % n)
+func test_acc_21_tier_of_level_matches_gdd_6_3_for_9_to_30_45_to_55_70_to_80_and_95_to_110() -> void:
+	# GDD 12 item 21, Phase 8 form: levels 9 to 30, 45 to 55, 70 to 80 and 95 to 105 (and 100 to 110).
+	var ranges := _gdd_ranges()
+	check_eq(ranges.size(), 9, "nine ranges in the GDD's table 6.3")
+	check_eq(Tuning.sawtooth_ranges.size(), 9, "nine ranges in the data (the `ranges` form)")
+	var windows: Array[Vector2i] = [Vector2i(9, 30), Vector2i(45, 55), Vector2i(70, 80), Vector2i(95, 110)]
+	for w: Vector2i in windows:
+		for n: int in range(w.x, w.y + 1):
+			check(_gdd_tier(n) >= 1, "the GDD gives level %d a tier" % n)
+			check_eq(Tuning.tier_for_level(n), _gdd_tier(n), "tier of level %d (the GDD's table)" % n)
 	# 9 to 20 climb one tier after another: 9 and 10 tier 1, 11 tier 2, 12 to 15 tier 3, 16 to 20 tier 4.
 	var climb: Array[int] = [1, 1, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4]
 	for i: int in climb.size():
 		check_eq(Tuning.tier_for_level(9 + i), climb[i], "level %d climbs" % (9 + i))
-	# 21 to 49: 5, 5, 5, 6, 6 by (N - 1) mod 5; 50 to 99: 7, 7, 7, 8, 8; 100 on: 9, 9, 9, 10, 10.
-	for n: int in range(100, 111):
-		check_eq(Tuning.tier_for_level(n), _gdd_tier(n), "tier of level %d" % n)
-	var ranges: Array = [[21, 5, 6], [51, 7, 8], [101, 9, 10]]
-	for r: Array in ranges:
-		for k: int in 10:
-			var n: int = int(r[0]) + k
-			var want: int = int(r[1]) if (n - 1) % 5 < 3 else int(r[2])
-			check_eq(Tuning.tier_for_level(n), want, "tier of level %d" % n)
 	for n: int in [200, 501, 1000, 99999]:
 		check_eq(Tuning.tier_for_level(n), _gdd_tier(n), "tier of level %d (the cycle goes on)" % n)
-	# The data file holds the sawtooth the GDD prints in 6.8.
-	var gdd := _flat()
-	check(gdd.contains("\"steps\": [-1, -1, -1, 0, 0]"), "the GDD prints the steps")
-	check_eq(Array(Tuning.sawtooth_steps), [-1, -1, -1, 0, 0], "the steps in the data")
-	var bases: Array[Vector2i] = [Vector2i(9, 1), Vector2i(11, 3), Vector2i(12, 4), Vector2i(14, 3), Vector2i(16, 5), Vector2i(19, 4), Vector2i(21, 6), Vector2i(50, 8), Vector2i(100, 10)]
-	check_eq(Tuning.sawtooth_bases, bases, "the bases in the data")
-	check(gdd.contains("\"bases\": [[9, 1], [11, 3], [12, 4], [14, 3], [16, 5], [19, 4], [21, 6], [50, 8], [100, 10]]"), "and in the GDD")
 
 
 func test_acc_30_hard_levels_from_21_are_followed_by_a_breather_and_9_to_20_climb_without_one() -> void:
-	# From level 21 the level after each fifth is one tier lower with the same tray and least peak.
+	# Phase 8: the level after each hard level (every fifth from 25) is a lower tier, the breather of
+	# its range, with a tray no smaller and a least peak no higher (smaller, never looser, GDD 6.3).
+	# The exact drop and the breather being the cycle's lowest tier are checked in
+	# test_qa7_schedule.gd; before level 100 the drop is 1 or 2 (item 30).
 	for n: int in range(25, 400, 5):
 		var hard := Tuning.tier(Tuning.tier_for_level(n))
 		var after := Tuning.tier(Tuning.tier_for_level(n + 1))
-		check_eq(after.tier, hard.tier - 1, "level %d (tier %d) is followed by level %d (tier %d)" % [n, hard.tier, n + 1, after.tier])
-		check_eq(after.tray, hard.tray, "level %d to %d: the same tray" % [n, n + 1])
-		check_eq(after.peak.x, hard.peak.x, "level %d to %d: the same least peak" % [n, n + 1])
+		check(after.tier < hard.tier, "level %d (tier %d) is followed by level %d (tier %d)" % [n, hard.tier, n + 1, after.tier])
+		if n < 100:
+			check(hard.tier - after.tier <= 2, "level %d to %d: the breather is 1 or 2 tiers lower" % [n, n + 1])
+		check(after.tray >= hard.tray, "level %d to %d: the tray is not smaller" % [n, n + 1])
+		check(after.peak.x <= hard.peak.x, "level %d to %d: the least peak is not higher" % [n, n + 1])
 	# 9 to 20: no breather, no step down.
 	for n: int in range(9, 21):
 		check(Tuning.tier_for_level(n + 1) >= Tuning.tier_for_level(n), "level %d to %d does not step down" % [n, n + 1])
-	check_eq(Tuning.tier_for_level(21), 5, "level 21 starts the 21 to 49 range")
+	check_eq(Tuning.tier_for_level(21), 5, "level 21 starts the 21 to 30 range")
 
 
 func test_acc_15a_the_tiers_in_tuning_json_match_the_gdd_6_1_table() -> void:
+	# The Phase 8 table of 6.1: tier, group, screws, colors, fewest tray uses, tray, least peak, the
+	# skip list and the boards dealt. Layers (1 to 5), the novice ("either") and covered at start (0 to 100) are
+	# the same on every tier, and said in the text above the table.
+	var lines := _text().split("\n")
+	var start := -1
+	for i: int in lines.size():
+		if lines[i].begins_with("| Tier | Group | Screws | Colors | Fewest tray uses (solver) | Tray | Least peak | Skip |"):
+			start = i
+			break
+	check(start >= 0, "the GDD has the Phase 8 table of tiers in 6.1")
+	if start < 0:
+		return
 	var rows := 0
-	for l: String in _text().split("\n"):
-		var cells := l.split("|")
-		if cells.size() != 10 or not cells[1].strip_edges().is_valid_int() or not cells[2].strip_edges() in ["Easy", "Medium", "Hard", "Expert"]:
+	var dealt_rows := 0
+	var last_skip := ""
+	for i: int in range(start + 2, lines.size()):
+		if not lines[i].begins_with("|"):
+			break
+		var cells := lines[i].split("|")
+		if cells.size() < 10 or not cells[1].strip_edges().is_valid_int():
 			continue
 		var t := cells[1].strip_edges().to_int()
 		if t < 1 or t > 10:
 			continue
 		rows += 1
 		var spec := Tuning.tier(t)
+		if cells.size() >= 11 and cells[9].strip_edges().is_valid_int():
+			# "Boards dealt": how many blueprints the tier suits after its skip list.
+			dealt_rows += 1
+			var dealt := 0
+			for bp: LevelData in LevelCatalog.blueprints:
+				if LevelCatalog.suits_tier(bp, spec):
+					dealt += 1
+			check_eq(cells[9].strip_edges().to_int(), dealt, "tier %d boards dealt (GDD 6.1, counted with suits_tier)" % t)
 		check_eq(cells[2].strip_edges().to_lower(), spec.group, "tier %d group" % t)
 		check_eq(_range(cells[3]), spec.screws, "tier %d screws" % t)
 		check_eq(_range(cells[4]), spec.colors, "tier %d colors" % t)
-		check_eq(_range(cells[5]), spec.layers, "tier %d layers" % t)
-		check_eq(_range(cells[6]), spec.tray_uses, "tier %d fewest tray uses" % t)
-		var novice := cells[7].strip_edges()
-		var want := {"must win": Tuning.NOVICE_WIN, "either": Tuning.NOVICE_EITHER, "must lose": Tuning.NOVICE_LOSE}
-		check_eq(want.get(novice, -1), spec.novice, "tier %d novice" % t)
-		check_eq(_range(cells[8].replace(" percent", "")), spec.covered_pct, "tier %d covered at start" % t)
+		check_eq(_range(cells[5]), spec.tray_uses, "tier %d fewest tray uses" % t)
+		check_eq(cells[6].strip_edges().to_int(), spec.tray, "tier %d tray" % t)
+		check_eq(cells[7].strip_edges().to_int(), spec.peak.x, "tier %d least peak" % t)
+		var skip := cells[8].strip_edges()
+		if skip == "the same":
+			skip = last_skip
+		var listed := PackedStringArray()
+		for id: String in skip.split(","):
+			if id.strip_edges() != "":
+				listed.append(id.strip_edges())
+		check_eq(Array(listed), Array(spec.skip), "tier %d skip list" % t)
+		last_skip = skip
+		check_eq(spec.layers, Vector2i(1, 5), "tier %d layers" % t)
+		check_eq(spec.novice, Tuning.NOVICE_EITHER, "tier %d novice (not checked)" % t)
+		check_eq(spec.covered_pct, Vector2i(0, 100), "tier %d covered at start (reported only)" % t)
 	check_eq(rows, 10, "ten tier rows were found in the GDD")
+	check_eq(dealt_rows, 10, "ten tier rows have a \"Boards dealt\" cell in the GDD 6.1 table (the column is part of the check)")
 
 
 ## "9 to 12" or "3" as a Vector2i.
@@ -148,7 +186,8 @@ func test_acc_22a_suits_tier_gives_the_gdd_10_column_before_the_skips_and_8_boar
 				continue
 			var tiers: Array[int] = []
 			for t: String in cells[9].split(","):
-				tiers.append(t.strip_edges().to_int())
+				if t.strip_edges() != "none":
+					tiers.append(t.strip_edges().to_int())
 			listed[cells[1].strip_edges()] = tiers
 	check_eq(listed.size(), LevelCatalog.blueprints.size(), "the GDD lists every blueprint")
 	var before := PackedInt32Array()
@@ -172,20 +211,24 @@ func test_acc_22a_suits_tier_gives_the_gdd_10_column_before_the_skips_and_8_boar
 	for t: int in range(7, 11):
 		check(before[t] >= 8, "tier %d has %d suitable blueprints before the skips (at least 8)" % [t, before[t]])
 		check(after[t] >= 6, "tier %d has %d suitable blueprints after the skips (at least 6)" % [t, after[t]])
-	# The skip lists of GDD 6.8.
-	check_eq(Array(Tuning.tier(7).skip), ["skyline"], "tier 7 skips skyline")
-	check_eq(Array(Tuning.tier(8).skip), ["bookshelf", "catface", "ferris-wheel", "ship-wheel"], "tier 8 skips four boards")
-	for t: int in [1, 2, 3, 4, 5, 6, 9, 10]:
-		check_eq(Array(Tuning.tier(t).skip), [], "tier %d skips nothing" % t)
-	# Boards per range after the deal (GDD 6.8): 12, 12, 7, 13, 11, 8.
-	var ranges: Array = [[[1, 2], 12], [[3], 12], [[4], 7], [[5, 6], 13], [[7, 8], 11], [[9, 10], 8]]
+	# The skip lists are the GDD's 6.1 table (test_acc_15a reads them); here they must name real boards
+	# and never empty a tier. Which of the eleven flat boards (GDD 6.9.6) a numbered level may deal is
+	# checked in test_qa7_schedule.gd.
+	for t: int in range(1, 11):
+		for id: String in Tuning.tier(t).skip:
+			check(LevelCatalog.blueprint_index(id) >= 0, "tier %d skips %s, which is not a blueprint" % [t, id])
+	# The deal needs more boards than the G7 window (GDD 6.4, G7: not among the previous
+	# recent_blueprints_excluded numbered levels), so every range of tiers has at least one more.
+	var need := Tuning.recent_blueprints_excluded + 1
+	var ranges: Array = [[1, 2], [3], [4], [5, 6], [7, 8], [9, 10]]
 	for r: Array in ranges:
 		var seen := {}
 		for bp: LevelData in LevelCatalog.blueprints:
-			for t: int in r[0]:
+			for t: int in r:
 				if LevelCatalog.suits_tier(bp, Tuning.tier(t)):
 					seen[bp.id] = true
-		check_eq(seen.size(), int(r[1]), "boards for tiers %s" % str(r[0]))
+		check(seen.size() >= need, "tiers %s have %d boards after the skips, G7 needs at least %d" % [str(r), seen.size(), need])
+		print("        boards for tiers %s after the skips: %d" % [str(r), seen.size()])
 
 
 func test_acc_14_every_blueprint_id_is_its_file_name_and_there_are_43() -> void:
@@ -223,17 +266,17 @@ func test_acc_19_prices_arrive_levels_free_counts_and_gifts() -> void:
 	check(gdd.contains("\"gifts\": [{\"level\": 50, \"undo\": 2, \"extra_slot\": 1}, {\"level\": 100, \"undo\": 2, \"extra_slot\": 1}]"), "the GDD prints the gifts as the data has them")
 
 
-func test_acc_26_the_daily_is_tier_6_the_same_twice_and_slack_1() -> void:
+func test_acc_26_the_daily_is_its_tier_the_same_twice_and_slack_1() -> void:
 	for date: int in [20261021, 20261231, 20270101, 20280229, 20260101]:
 		var a := LevelCatalog.get_level(LevelData.DAILY, date, "")
 		var b := LevelCatalog.get_level(LevelData.DAILY, date, "")
 		check_eq(var_to_str(a.level.to_dict()), var_to_str(b.level.to_dict()), "%d: the same level both times" % date)
-		check_eq(a.level.tier, 6, "%d: tier 6" % date)
-		check_eq(a.level.group, "medium", "%d: Medium" % date)
+		check_eq(a.level.tier, Tuning.daily_tier, "%d: the Daily's tier" % date)
+		check_eq(a.level.group, Tuning.daily_group, "%d: the Daily's group" % date)
 		check_eq(a.level.number, date, "%d: numbered by the date" % date)
-		check_eq(a.level.tray_par, a.solve.fewest_tray_uses + 1, "%d: slack +1" % date)
+		check_eq(a.level.tray_par, a.solve.fewest_tray_uses + Tuning.daily_slack, "%d: slack +%d" % [date, Tuning.daily_slack])
 		check_eq(a.level.generator_version, Generator.GENERATOR_VERSION, "%d: version" % date)
-		check_eq(a.level.tray_size, 3, "%d: the Daily has 3 slots" % date)
+		check_eq(a.level.tray_size, Tuning.tier(Tuning.daily_tier).tray, "%d: the Daily has its tier's tray" % date)
 	var one := LevelCatalog.get_level(LevelData.DAILY, 20261021, "")
 	var two := LevelCatalog.get_level(LevelData.DAILY, 20261022, "")
 	check(var_to_str(one.level.to_dict()) != var_to_str(two.level.to_dict()), "another date is another puzzle")

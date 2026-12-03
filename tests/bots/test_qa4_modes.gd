@@ -92,14 +92,24 @@ func test_relaxed_undo_is_free_and_unlimited_on_the_real_scene() -> void:
 	save.mark_helper_met("undo", 0)
 	flow.play_relaxed("easy")
 	check(await level_on(), "a Relaxed level is on")
+	# Five taps, each taken back at once, so each Undo has a tap to take back. A tap is made only on a
+	# screw that is free at the start (a Relaxed easy board can have its first solution screws under
+	# others: each Undo puts the board back at the start, so a screw that is only free after earlier
+	# taps would be refused, and an Undo with nothing to take back is not a use).
 	var sol := solution()
 	var undone := 0
-	for i: int in 5:
-		scene().tap_screw(sol[i])
+	for s: int in sol:
+		if undone == 5:
+			break
+		if not scene().get_state().is_free(s):
+			continue
+		scene().tap_screw(s)
 		await frames(1)
+		check(scene().get_state().can_undo(), "the tap on screw %d was taken, so Undo has something to take back" % s)
 		_press("undo")
 		await frames(1)
 		undone += 1
+	check_eq(undone, 5, "five taps were made and undone")
 	check_eq(scene().get_state().snapshot()["on_board"].size(), scene().get_level().screw_count(), "five undos took five taps back")
 	check_eq(save.helper_count("undo"), 0, "no Undo was taken from the save")
 	check_eq(int(save.progress_copy()["stats"]["helpers_used"]), undone, "each use still counts in the stats")

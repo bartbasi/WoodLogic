@@ -215,7 +215,9 @@ func test_the_shrink_line_shows_once_at_level_12_and_the_tray_closes_on_next_fro
 	flow.play_number(11)
 	var at_11 := await _arrive(60)
 	check_eq(int(at_11["slots"]), 5, "level 11: 5 slots")
-	check_eq(str(at_11["note"]), "", "level 11: no line")
+	# Phase 8: level 11 is the first tier 2 level, so it shows the tier 2 habit line (UX 3.2.2a), once;
+	# the shrink line waits for level 12.
+	check_eq(str(at_11["note"]), HabitLines.text_for(2), "level 11: the tier 2 habit line, not the shrink line")
 	check(not bool(at_11["swap"]), "level 11: no closing")
 	await _win_real_and_next()
 	var at_12 := await _arrive(240)
@@ -234,7 +236,7 @@ func test_the_shrink_line_shows_once_at_level_12_and_the_tray_closes_on_next_fro
 	check(not bool(at_13["swap"]), "no closing at the same size")
 
 
-func test_the_closing_runs_from_20_to_21_and_21_has_no_line() -> void:
+func test_the_closing_runs_from_20_to_21_and_21_has_the_tier_5_habit_line_and_not_the_shrink_line() -> void:
 	start_real(19)
 	save_node().mark_tray_note_shown()
 	flow.play_number(20)
@@ -245,7 +247,9 @@ func test_the_closing_runs_from_20_to_21_and_21_has_no_line() -> void:
 	check_eq(scene().get_level().number, 21, "level 21")
 	check_eq(int(at_21["slots"]), 3, "level 21: 3 slots")
 	check(bool(at_21["swap"]), "the tray closes by one more slot")
-	check_eq(str(at_21["note"]), "", "and no line (GDD 6.8: no line at 21)")
+	# GDD 6.8: the shrink line does not come at 21 (the player has seen it, or marked it). From Phase 8
+	# level 21 is the first tier 5 level, so it carries the tier 5 habit line (UX 3.2.2a).
+	check_eq(str(at_21["note"]), HabitLines.text_for(5), "the tier 5 habit line, after the closing, and not the shrink line")
 
 
 func test_the_closing_never_runs_from_the_title_the_map_retry_a_replay_or_a_mode() -> void:
@@ -304,7 +308,9 @@ func test_a_player_who_arrives_first_at_a_later_smaller_tray_still_gets_the_line
 	check(not bool(first["swap"]), "and no closing from the title")
 	await _win_real_and_next()
 	var second := await _arrive(240)
-	check_eq(str(second["note"]), "", "never again")
+	# Never again the shrink line. Level 31 is tier 5, so Phase 8 gives it that tier's habit line once.
+	check(str(second["note"]) != NOTE, "the shrink line never comes again")
+	check_eq(str(second["note"]), HabitLines.text_for(5), "level 31: the tier 5 habit line instead")
 
 
 func test_ux_3_14_the_info_lines_for_the_tray_prices_and_gifts_are_the_uxs_words() -> void:

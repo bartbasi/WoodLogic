@@ -169,12 +169,24 @@ Tools (game-designer, lead):
   a band on tiers 6 to 8.
 - **A report of where all attempts land,** not only the kept ones, so bands can be set where
   levels exist (tonight this was a scratch script).
-- **Confirm a kept level with more games.** A level is kept on 32 careless and 16 one ahead
-  and digger games, so kept levels lean toward the lucky side of a band's edge: measured again
-  with 100 fresh games, about a quarter of levels sit outside a band, most of them by under 10
-  points. The game designer suggests 128 more careless games whenever the first share is
-  within 10 points of an edge. It lowers the share of attempts kept and changes every level,
-  so it belongs to a planned rebuild.
+- **Confirm a kept level with more games.** A level is kept on 32 careless games and 16 each
+  for the one ahead player and the digger, so kept levels lean toward the lucky side of a
+  band's edge. QA measured 193 levels again with 100 to 200 fresh games: 87 percent sit inside
+  both bands and 97 percent inside the bands widened by 10 points. The worst are level 70
+  (one ahead wins 29 percent against a band of 0 to 10) and level 110 (23 percent against 0 to
+  5). A second look with 64 to 128 more games whenever the first share is near an edge would
+  fix it. It lowers the share of attempts kept and changes every level, so it belongs to a
+  planned rebuild (docs/reviews/qa-7.md F1, docs/reviews/fun-4.md).
+- **A ceiling on the true least peak** on tiers 5 and 6 (for example `"peak_max": 2`), so every
+  level from 21 to 34 forgives at least one wrong move. Measured, levels 21 to 40 forgive 0.8
+  to 0.9 wrong moves on average and some forgive none, against Bart's line of 2 from level 21
+  (docs/reviews/qa-7.md F3, GDD 6.9.4). The game designer recommends it for the next planned
+  rebuild, after measuring what it does to the share of attempts kept.
+- **More measurement:** wrong moves forgiven per level (not only per range), for levels 41 to
+  99 and for the Dailies; and per tier the share of levels whose wave plan was fully built.
+- **Refuse a release build with a stale level table.** A small script that runs the two table
+  checks (docs/release.md, section 2) from tools/build/android-release.sh and stops the build
+  when either fails.
 - **Let a hint carry the proof.** The table could hold the offline solution and tray par as
   well as the attempt, so the phone replays a solution (a proof in itself) instead of
   searching. Hinted levels on tiers 7 to 10 take 0.4 to 2 seconds on a PC today, made one

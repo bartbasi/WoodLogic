@@ -10,7 +10,7 @@ extends Control
 const GOLDEN := "res://tests/logic/golden_levels.json"
 const OUT := "user://timing.txt"
 const LAST_LEVEL := 200
-const DAILIES: Array[int] = [20261020, 20261021, 20261022, 20261023, 20261024, 20261025, 20261026, 20261027, 20261028, 20261029]
+const DAILIES: Array[int] = [20261203, 20261204, 20261205, 20261206, 20261207, 20261208, 20261209, 20261210, 20261211, 20261212]
 
 var _text := ""
 var _label := Label.new()
@@ -45,6 +45,8 @@ func _ready() -> void:
 		_finish()
 		return
 	_say("Game data loaded in %d ms." % (Time.get_ticks_msec() - started))
+	# Without the table most levels from 21 on would be stored levels (ARCHITECTURE.md 14.2).
+	_say("Level table: %s%s" % [LevelCatalog.hints_status, "" if LevelCatalog.hints_status == "loaded" else "  FAILED: rebuild src/logic/hints.json"])
 	var audio := get_node_or_null("/root/Audio")
 	if audio != null:
 		_say("Sounds built in %.0f ms at startup (target: under 50)." % (float(audio.get("build_seconds")) * 1000.0))
@@ -100,6 +102,15 @@ func _check_golden() -> void:
 		var parts := key.split(":")
 		var g: GeneratedLevel
 		match parts[0]:
+			"stored":
+				# The stored level this request would get if it fell back (version 8 on).
+				var kind := LevelData.NUMBERED
+				if parts[1] == "daily":
+					kind = LevelData.DAILY
+				elif parts[1] == "relaxed":
+					kind = LevelData.RELAXED
+				g = GeneratedLevel.new()
+				Generator._fall_back(Generator.plan_for(kind, parts[parts.size() - 1].to_int(), parts[2] if kind == LevelData.RELAXED else ""), g)
 			"numbered":
 				g = LevelCatalog.get_level(LevelData.NUMBERED, parts[1].to_int(), "")
 			"daily":

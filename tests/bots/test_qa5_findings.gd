@@ -97,21 +97,26 @@ func test_g3_the_helper_badges_count_up_to_the_gift_when_the_next_level_shows() 
 	_expect("G3", seen.size() >= 2, "the Undo badge on level 50 showed %s over its first 2.5 s: it did not count up from the old number to 2 with soft ticks (UX 3.13.4); it jumped to the new count" % str(seen))
 
 
-func test_g4_a_relaxed_hard_level_is_a_level_the_novice_loses_as_it_is_played() -> void:
-	# GDD 6.4 G4 for tiers 7 to 10: the novice must lose. Relaxed levels are played with 5 slots
-	# (GDD 6.8), and "applies G1 to G10". The generator measures the novice on the tier's tray
-	# (3 slots), so a Relaxed level can be one the novice wins with the 5 it really has.
+func test_g4_a_relaxed_hard_levels_novice_result_describes_the_level_as_it_is_played() -> void:
+	# Phase 8 (GDD 6.9.5): G4 is no longer required on any tier (the careless band does that job), so
+	# a Relaxed hard level need not be one the novice loses. What the finding was really about stays
+	# true and is still checked: Relaxed levels are played with 5 slots, so the novice result stored
+	# with the level (still reported, GDD 6.4) must be measured on those 5 slots, not on the tier's 3.
+	# The novice bot must agree with a fresh solve of the level as played.
 	var bad := PackedStringArray()
+	var checked := 0
 	for i: int in [1, 2, 3, 4, 5, 6, 52, 92]:
 		var g := LevelCatalog.get_level(LevelData.RELAXED, i, "hard")
 		if g.level.tier < 7:
 			continue
+		checked += 1
 		var entry := BotEntry.new()
 		entry.level = g.level
 		entry.solve = g.solve
 		var novice := BotRunner.play(entry, NoviceBot.new(), false)
 		var fresh := Solver.solve(g.level, 600000)
 		check_eq(g.level.tray_size, 5, "relaxed hard %d has 5 slots" % i)
-		if novice.won or g.solve.novice_won != fresh.novice_won:
+		if novice.won != fresh.novice_won or g.solve.novice_won != fresh.novice_won:
 			bad.append("relaxed hard %d (tier %d): the novice bot %s; the stored solve says novice_won=%s, a fresh solve of the level as played says %s" % [i, g.level.tier, "WINS" if novice.won else "loses", str(g.solve.novice_won), str(fresh.novice_won)])
+	check(checked >= 3, "%d Relaxed hard levels of tier 7 or 8 were looked at" % checked)
 	_expect("G4", bad.is_empty(), "; ".join(bad))

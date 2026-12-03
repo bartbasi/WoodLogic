@@ -1,9 +1,10 @@
 # WoodLogic. Copyright 2026 Play, Inc.
 # Free software under the GNU GPL v3 with additional terms: see LICENSE and NOTICE.
 extends QaFlowCase
-## Checks for the Phase 6 fix round: Relaxed levels measured as they are played (generator
-## version 7: the novice and G9a on 5 slots), the Relaxed pools of stored levels, and quitting
-## in the middle of a long generation (GenerationStop).
+## Checks for the Phase 6 fix round: Relaxed levels measured as they are played (the novice's
+## result on 5 slots; G4 and G9a are no longer required from generator version 8 but are still
+## measured, and checked where a tier asks for them), the Relaxed pools of stored levels, and
+## quitting in the middle of a long generation (GenerationStop).
 
 ## Quitting must come back within this many milliseconds (the brief for the fix says about 1 s).
 const QUIT_LIMIT_MS := 1000
@@ -33,13 +34,18 @@ func _check_as_played(g: GeneratedLevel, where: String, counts: Dictionary) -> v
 		check(Generator.survives(level, fresh), "%s: tier %d, G9a as played: %d novice taps of %d screws, needs %d" % [where, level.tier, fresh.novice_taps, level.screw_count(), Generator.survival_needed(level.screw_count())])
 		counts["g9a"] = int(counts.get("g9a", 0)) + 1
 	counts["levels"] = int(counts.get("levels", 0)) + 1
+	if level.tier >= 7:
+		counts["tier_7_up"] = int(counts.get("tier_7_up", 0)) + 1
 	counts["fell_back"] = int(counts.get("fell_back", 0)) + (1 if g.fell_back else 0)
 	if novice.won:
 		counts["novice_wins"] = int(counts.get("novice_wins", 0)) + 1
 
 
-func test_relaxed_levels_hold_the_novice_and_g9a_rules_as_they_are_played() -> void:
-	check_eq(Generator.GENERATOR_VERSION, 7, "the fix round is generator version 7")
+func test_relaxed_levels_are_measured_as_they_are_played_and_hold_what_their_tier_asks() -> void:
+	# Phase 8 (GDD 6.9.5): no tier asks for G4 or G9a any more (so those branches below do not run
+	# on today's data), but every Relaxed level's stored novice result must still describe the level
+	# as played on 5 slots, and a tier that asks again is held to it.
+	check_eq(Generator.GENERATOR_VERSION, 8, "the ladder is generator version 8")
 	var counts := {}
 	var numbers := {"easy": range(1, 21), "medium": range(1, 21), "hard": range(1, 41)}
 	numbers["hard"].append_array([52, 92])
@@ -48,7 +54,7 @@ func test_relaxed_levels_hold_the_novice_and_g9a_rules_as_they_are_played() -> v
 			var g := LevelCatalog.get_level(LevelData.RELAXED, i, band)
 			_check_as_played(g, "relaxed %s %d" % [band, i], counts)
 	print("        relaxed as played: %s" % str(counts))
-	check(int(counts.get("g9a", 0)) >= 5, "some tier 7 or 8 Relaxed levels were checked for G9a")
+	check(int(counts.get("tier_7_up", 0)) >= 5, "some tier 7 or 8 Relaxed levels were checked as played")
 
 
 func test_the_relaxed_pools_are_made_and_measured_with_five_slots() -> void:

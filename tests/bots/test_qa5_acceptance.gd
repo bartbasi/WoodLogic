@@ -6,7 +6,8 @@ extends TestCase
 ## full run, 100 levels per tier with the true least peak of each, is `acceptance.gd`.
 
 const TRAY_BY_TIER: Array[int] = [5, 5, 4, 4, 3, 3, 3, 3, 3, 3]
-const PEAK_BY_TIER: Array[int] = [0, 0, 0, 1, 1, 1, 2, 2, 3, 3]
+## Phase 8 (GDD 6.9.2): the least peak rose on tiers 3 (1) and 6 (2).
+const PEAK_BY_TIER: Array[int] = [0, 0, 1, 1, 1, 2, 2, 2, 3, 3]
 ## The levels looked at: both ends of every range, a few inside, and a fallback-prone stretch.
 const LEVELS: Array[int] = [9, 10, 11, 12, 13, 15, 16, 18, 20, 21, 22, 25, 30, 41, 49, 50, 51, 55, 60, 75, 99, 100, 101, 104, 105, 120, 150]
 
@@ -45,15 +46,14 @@ func test_acc_22b_the_data_holds_the_tray_and_least_peak_of_gdd_6_8() -> void:
 		check_eq(Tuning.tier(t).peak.x, PEAK_BY_TIER[t - 1], "tier %d least peak" % t)
 	check_eq(Tuning.tray_size, 5, "the starting tray (the tutorial's) is 5")
 	check_eq(Tuning.relaxed_tray, 5, "Relaxed keeps 5")
-	# The table of 6.8, row by row: levels, tiers, tray, least peak.
-	for row: String in ["| 9 to 11 | 1, 1, 2 | 5 | 0 |", "| 12 to 15 | 3 | 4 | 0 |", "| 16 to 20 | 4 | 4 | 1 |", "| 21 to 49 | 5, 5, 5, 6, 6 | 3 | 1 |", "| 50 to 99 | 7, 7, 7, 8, 8 | 3 | 2 |", "| 100 on | 9, 9, 9, 10, 10 | 3 | 3 |"]:
-		check(_flat().contains(row), "the GDD table has the row %s" % row)
+	# The rows of the GDD's tables (6.9.2 for the tier, tray and least peak) are read in
+	# tests/bots/test_qa7_schedule.gd; the old 6.8 rows by level range no longer describe the data.
 	# Per level, through the tier it is dealt.
 	for n: int in range(9, 400):
 		var spec := Tuning.tier(Tuning.tier_for_level(n))
 		check_eq(spec.tray, _gdd_tray(n), "level %d: the tray of its tier" % n)
 	check_eq(Tuning.tier(Tuning.daily_tier).tray, 3, "the Daily's tier has a 3 slot tray")
-	check_eq(Tuning.tier(Tuning.daily_tier).peak.x, 1, "and least peak 1")
+	check_eq(Tuning.tier(Tuning.daily_tier).peak.x, PEAK_BY_TIER[Tuning.daily_tier - 1], "and its tier's least peak")
 
 
 func test_acc_22b_generated_levels_have_their_tray_and_no_solution_one_slot_short_of_the_peak() -> void:
@@ -74,6 +74,8 @@ func test_acc_22b_generated_levels_have_their_tray_and_no_solution_one_slot_shor
 		if g == null or g.level == null:
 			continue
 		made += 1
+		if g.fell_back:
+			where += " (a stored fallback level)"
 		var level := g.level
 		# The tray the level carries, and the rules' tray.
 		var want := 5

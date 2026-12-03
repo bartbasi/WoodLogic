@@ -70,6 +70,19 @@ uninstall and lose their progress.
 
 ## 2. Build the release
 
+**First, make sure the level table is current.** `src/logic/hints.json` only works for the exact
+generator version and data it was made from. Check it:
+
+```bash
+bash tools/test.sh tests/logic/test_hints
+bash tools/test.sh bots/test_qa7_final.gd
+```
+
+Both must pass. Rebuild the table after any change to `data/tuning.json`, `data/blueprints/` or
+`src/logic/` (the commands are in docs/ARCHITECTURE.md, section 14.3; about 40 minutes on this PC).
+A release with a stale table still runs, but it serves stored levels for about half of the levels
+from 21 on, so fewer levels and the same ones for everyone.
+
 ```bash
 bash tools/build/android-release.sh
 ```

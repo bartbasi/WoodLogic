@@ -8,12 +8,16 @@ extends SceneTree
 ## random bot's games) on the same levels.
 ##
 ##   godot --headless --path . -s res://tests/bots/acceptance.gd -- [--per-tier=N] [--seed=S]
-##         [--g7=A-B] [--random-games=R] [--peaks=A-B]
+##         [--g7=A-B] [--random-games=R] [--peaks=A-B] [--numbered-to=N]
 ##
-## Tiers 1 to 8 come from the Relaxed streams (the only place those tiers are plentiful: the
-## numbered levels visit tiers 1 and 2 only a few times), tiers 9 and 10 from numbered levels.
-## G7 is checked on consecutive numbered levels A to B (default 9 to 200) and on each Relaxed
-## stream. Exit code 1 if any check failed, 2 for a bad option.
+## Where the levels come from (Phase 8): numbered levels 9 to --numbered-to (default 400) first,
+## and the Daily's dates for the Daily's tier, because only those are held to G11 (the test
+## players' bands); a tier still short of --per-tier levels is filled from the Relaxed streams,
+## which are colored by waves but not held to the bands, so G11 is not checked on them (their
+## shares are still measured and reported). The numbered levels visit tiers 1 to 4 only between
+## levels 9 and 20, so those tiers are mostly Relaxed here. G7 is checked on consecutive numbered
+## levels A to B (default 9 to 200) and on each Relaxed stream. Exit code 1 if any check failed,
+## 2 for a bad option.
 
 const MAX_SCREWS := 36
 const MAX_COLORS := 8
@@ -29,8 +33,9 @@ var _g7_to := 200
 var _numbered_from := 9
 var _numbered_to := 400
 var _games := 2
+var _numbered_cap := 400
 
-## Per tier: an Array of Dictionary {level, solve, fell, attempts, where}.
+## Per tier: an Array of Dictionary {level, solve, fell, attempts, where, ms, kind}.
 var _by_tier: Dictionary = {}
 var _fails: Dictionary = {}
 var _fail_counts: Dictionary = {}
@@ -67,6 +72,11 @@ func _parse() -> bool:
 					return false
 				_g7_from = span[0].to_int()
 				_g7_to = span[1].to_int()
+			"--numbered-to":
+				if not value.is_valid_int() or value.to_int() < 20 or value.to_int() > 5000:
+					print("--numbered-to needs a whole number from 20 to 5000")
+					return false
+				_numbered_cap = value.to_int()
 			"--peaks":
 				var pk := value.split("-")
 				if pk.size() != 2 or not pk[0].is_valid_int() or not pk[1].is_valid_int() or pk[0].to_int() < 9 or pk[1].to_int() < pk[0].to_int() or pk[1].to_int() > 3000:
@@ -91,7 +101,17 @@ func _fail(rule: String, where: String, detail: String) -> void:
 func _collect() -> void:
 	for t: int in range(1, 11):
 		_by_tier[t] = []
-	# Tiers 1 to 8: the Relaxed streams, until every tier has enough.
+	# Numbered levels first (G11 applies to them).
+	for n: int in range(Tuning.tutorial_levels + 1, _numbered_cap + 1):
+		var t := Tuning.tier_for_level(n)
+		if (_by_tier[t] as Array).size() < _per_tier:
+			_add(LevelData.NUMBERED, n, "")
+	# The Daily's tier from dates, a day at a time from 3 December 2026.
+	var day := Seeds.day_number(2026, 12, 3)
+	while (_by_tier[Tuning.daily_tier] as Array).size() < _per_tier and day < Seeds.day_number(2026, 12, 3) + 4000:
+		_add(LevelData.DAILY, Seeds.date_of_day(day), "")
+		day += 1
+	# What is still short comes from the Relaxed streams.
 	for band: String in Tuning.BANDS:
 		var wanted: Array[int] = []
 		var span: Vector2i = Tuning.relaxed[band]
@@ -109,15 +129,6 @@ func _collect() -> void:
 			if done:
 				break
 			i += 1
-	# Tiers 9 and 10: numbered levels.
-	var n := 9
-	while n < 20000:
-		var t := Tuning.tier_for_level(n)
-		if t >= 9 and (_by_tier[t] as Array).size() < _per_tier:
-			_add(LevelData.NUMBERED, n, "")
-		if (_by_tier[9] as Array).size() >= _per_tier and (_by_tier[10] as Array).size() >= _per_tier:
-			break
-		n += 1
 
 
 func _add(kind: int, number: int, band: String) -> void:
@@ -126,7 +137,7 @@ func _add(kind: int, number: int, band: String) -> void:
 	if g == null or g.level == null:
 		_fail("a level exists", where, "the generator gave nothing")
 		return
-	(_by_tier[g.level.tier] as Array).append({"level": g.level, "solve": g.solve, "fell": g.fell_back, "attempts": g.attempts, "where": where, "ms": g.gen_ms})
+	(_by_tier[g.level.tier] as Array).append({"level": g.level, "solve": g.solve, "fell": g.fell_back, "attempts": g.attempts, "where": where, "ms": g.gen_ms, "kind": kind})
 
 
 func _run() -> int:
@@ -145,7 +156,7 @@ func _run() -> int:
 	var done := Time.get_ticks_msec()
 	print("WoodLogic acceptance run: generator version %d, %d levels per tier, seed %d" % [Generator.GENERATOR_VERSION, _per_tier, _seed])
 	print("took %.0f s to make the levels and %.0f s to check them\n" % [(made - started) / 1000.0, (done - made) / 1000.0])
-	print("tier  levels  fallback  screws    colors  layers  free(max)  fewest tray  novice win  novice taps(median)/needed  last tray use(median)  random wins  generation ms (median / p95 / max)")
+	print("tier  levels  fallback  screws    colors  layers  free(max)  fewest tray  novice win  novice taps(median)/needed  last tray use(median)  random wins  generation ms (median / p95 / max)  numbered/daily  G11 held  median shares careless/one ahead/digger")
 	for r: Variant in rows:
 		print(r)
 	print("")
@@ -183,11 +194,17 @@ func _check_tier(t: int) -> String:
 	var random_wins := 0
 	var random_games := 0
 	var gen_times: Array[int] = []
+	var from_numbered := 0
+	var g11_levels := 0
+	var g11_held := 0
+	var shares: Array = [[], [], []]
 	for item: Variant in list:
 		var d: Dictionary = item
 		var level: LevelData = d["level"]
 		var solve: SolveResult = d["solve"]
 		var where: String = d["where"]
+		var is_relaxed := int(d["kind"]) == LevelData.RELAXED
+		from_numbered += 0 if is_relaxed else 1
 		fell += 1 if d["fell"] else 0
 		gen_times.append(int(d["ms"]))
 		var n := level.screw_count()
@@ -202,7 +219,11 @@ func _check_tier(t: int) -> String:
 		lo_f = mini(lo_f, solve.fewest_tray_uses)
 		hi_f = maxi(hi_f, solve.fewest_tray_uses)
 		# G1.
-		if n < spec.screws.x or n > spec.screws.y:
+		# Relaxed easy deals the small flat boards too, from RELAXED_EASY_SCREWS screws (GDD 6.9.6).
+		var screws_low := spec.screws.x
+		if where.begins_with("relaxed:easy"):
+			screws_low = mini(screws_low, Generator.RELAXED_EASY_SCREWS)
+		if n < screws_low or n > spec.screws.y:
 			_fail("G1 screws in the tier range", where, "%d screws, tier %d wants %s" % [n, t, spec.screws])
 		if colors < spec.colors.x or colors > spec.colors.y:
 			_fail("G1 colors in the tier range", where, "%d colors, tier %d wants %s" % [colors, t, spec.colors])
@@ -218,8 +239,9 @@ func _check_tier(t: int) -> String:
 		var replay := _replay(level, solve.solution)
 		if replay != solve.fewest_tray_uses:
 			_fail("G3 the solution replays with the fewest tray uses", where, "replay %d, solver %d" % [replay, solve.fewest_tray_uses])
-		if solve.fewest_tray_uses < spec.tray_uses.x or solve.fewest_tray_uses > spec.tray_uses.y:
-			_fail("G3 fewest tray uses in the tier range", where, "%d, tier %d wants %s" % [solve.fewest_tray_uses, t, spec.tray_uses])
+		var tray_range := Generator.acceptance_range(t)
+		if solve.fewest_tray_uses < tray_range.x or solve.fewest_tray_uses > tray_range.y:
+			_fail("G3 fewest tray uses in the tier range", where, "%d, tier %d wants %s" % [solve.fewest_tray_uses, t, tray_range])
 		# G4: the greedy novice bot, which must agree with the solver's flag.
 		var entry := BotEntry.new()
 		entry.level = level
@@ -242,6 +264,24 @@ func _check_tier(t: int) -> String:
 			needed = Generator.survival_needed(n)
 			if not Generator.survives(level, solve):
 				_fail("G9a the novice survives enough taps", where, "%d taps of %d, needs %d" % [solve.novice_taps, n, needed])
+		# G11 (Phase 8): each test player's share of games won, measured again on the level as handed
+		# out. Held to the tier's bands for a numbered level or a Daily that was a kept attempt (a
+		# stored fallback or a Relaxed level is only measured: Relaxed is played with another tray).
+		var solver := Solver.prepared(level)
+		var inside := true
+		if solver != null:
+			for player: int in 3:
+				var share := solver.share(player)
+				(shares[player] as Array).append(share)
+				var band := spec.band(player)
+				if not is_relaxed and not bool(d["fell"]) and band.x >= 0:
+					var pct := share * 100.0
+					if pct < band.x - 0.0001 or pct > band.y + 0.0001:
+						inside = false
+						_fail("G11 the %s player's share is inside the tier's band" % Solver.PLAYER_NAMES[player], where, "%.1f%%, tier %d wants %s" % [pct, t, str(band)])
+		if not is_relaxed and not bool(d["fell"]):
+			g11_levels += 1
+			g11_held += 1 if inside else 0
 		# G5 and G6.
 		if not _first_tap_fits(level):
 			_fail("G5 a free screw fits an open box at the start", where, "none")
@@ -281,10 +321,21 @@ func _check_tier(t: int) -> String:
 	var med_taps := taps[taps.size() / 2] if not taps.is_empty() else 0
 	@warning_ignore("integer_division")
 	var med_last := last_use[last_use.size() / 2] if not last_use.is_empty() else 0
-	return "%4d  %6d  %7.0f%%  %3d-%-3d   %d-%d     %d-%d     %3d        %d-%d          %5.0f%%        %3d / %s              %3d                  %5.0f%%          %d / %d / %d" % [
+	return "%4d  %6d  %7.0f%%  %3d-%-3d   %d-%d     %d-%d     %3d        %d-%d          %5.0f%%        %3d / %s              %3d                  %5.0f%%          %d / %d / %d                %3d             %d of %d      %s" % [
 		t, list.size(), 100.0 * fell / maxi(list.size(), 1), lo_s, hi_s, lo_c, hi_c, lo_l, hi_l, hi_free, lo_f, hi_f,
 		100.0 * novice_wins / maxi(list.size(), 1), med_taps, str(needed) if needed > 0 else "-", med_last,
-		100.0 * random_wins / maxi(random_games, 1), gen_med, gen_p95, gen_max]
+		100.0 * random_wins / maxi(random_games, 1), gen_med, gen_p95, gen_max, from_numbered, g11_held, g11_levels,
+		" / ".join(PackedStringArray([_median_pct(shares[0]), _median_pct(shares[1]), _median_pct(shares[2])]))]
+
+
+## The median of a list of shares (0 to 1) as a whole percent, "-" for an empty list.
+func _median_pct(list: Array) -> String:
+	if list.is_empty():
+		return "-"
+	var copy: Array = list.duplicate()
+	copy.sort()
+	@warning_ignore("integer_division")
+	return "%.0f" % (100.0 * float(copy[copy.size() / 2]))
 
 
 
@@ -296,7 +347,7 @@ func _check_tier(t: int) -> String:
 func _numbered_peaks() -> PackedStringArray:
 	var lines := PackedStringArray()
 	var by_range: Dictionary = {}
-	var ranges: Array[Vector2i] = [Vector2i(9, 11), Vector2i(12, 15), Vector2i(16, 20), Vector2i(21, 49), Vector2i(50, 99), Vector2i(100, 100000)]
+	var ranges: Array[Vector2i] = [Vector2i(9, 10), Vector2i(11, 11), Vector2i(12, 15), Vector2i(16, 20), Vector2i(21, 30), Vector2i(31, 49), Vector2i(50, 74), Vector2i(75, 99), Vector2i(100, 100000)]
 	var unproven := 0
 	for n: int in range(_numbered_from, _numbered_to + 1):
 		var g := LevelCatalog.get_level(LevelData.NUMBERED, n, "")
