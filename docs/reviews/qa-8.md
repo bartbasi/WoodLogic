@@ -347,3 +347,102 @@ Seeds are fixed (random 20261203 plus game and level, careless 7000, one ahead 8
 gives the same numbers. The qa-8 CSVs are in `build/qa8/m/`, `build/qa8/m3/` (re-measures) and
 `build/qa8/m-timing-*.csv`; qa-7's are kept in `build/qa7/02ecbf5/`; the lead's version 7 numbers are in
 `build/lead/before.csv`.
+
+## 13. Queue marks, item 13f (5 December 2026)
+
+The build under test is d8dfc59, the commit with the queue marks work (R4 "The rest of the queue",
+UX 3.2.2 and checklist 24). The new suite is `tests/bots/test_qa8_queue_marks.gd` (14 tests, a
+`QaFlowCase`). It does not repeat `test_r4_*` or `tests/level/test_queue_marks.gd`, and it does not
+call `PlayState.queue_rest()` or the HUD's rule to build what it expects.
+
+**How the expected marks are worked out.** The test keeps a count of the boxes it has seen close:
+every `BOX_CLOSED` in the result of a tap or a Screwdriver (a cascade counts each box), less the
+boxes of an action when an Undo takes that action back (a stack, one entry per undoable action;
+Extra slot is not on it, R27). The next box is entry `min(2 + closed, size)`, the two previews are
+the two after it, and the expected rest is `level.queue.slice(next + 2)`. The scene is read through
+its `debug_snapshot()` ("queue_rest", "queue_slide", "preview", "fixes") and the public `LevelHud`
+getters (`queue_marks_drawn`, `queue_mark_rect`). A second copy of the rules (a `PlayState` I
+drive in step with the scene) gives the events, and its snapshot must equal the scene's after every
+action, so the scene is checked against the rule and not against itself.
+
+**What is checked at every moment** (the scene is not in instant mode, so the slide really runs;
+each moment is read twice, right after the action and again after 2 s of scene time):
+
+- the marks in the HUD equal the expected rest, in order, as box colors (palette indices);
+- the number drawn is `min(rest, 8)`, never more than 8, and none for an empty rest;
+- each mark is 13 x 7 at box scale, on the line 46 units under the first preview, 16 apart, with
+  the slide added, and (settled) inside the second preview's right edge;
+- settled: the slide is 0, the two previews are the two entries before the rest, and previews then
+  marks are exactly the boxes still to come;
+- the scene's repair counter (`fixes`) stays 0, so the marks never needed the safety net;
+- right after a close, mark k sits where mark k + n was (nothing jumps) and the slide starts at
+  16 units per box closed.
+
+**The moments walked** on each level: the start; after every tap and every close; after a close,
+a plank that fell and a swing, each followed by an Undo and the same tap again; Extra slot;
+Screwdriver (on a covered screw on level 100, asserted; on the other levels on whichever screw fits a box); five Undos in a row (asserted on every level); the win (asserted: the scene and the mirror both say WON, no mark left); Retry after the game
+and Retry in the middle; a loss, then Undo after the loss (R29) and Undo on to the start (R28);
+and, in a second run, Extra slot to clear the loss (asserted: the slot is taken and the state
+leaves LOST). A cascade is replayed in the scene on two levels that still have marks to slide
+(found on a copy of the rules, since the solver's order never makes one on these levels), then Undo
+after the cascade. The two replayed are Relaxed hard (4 marks, 2 boxes closed, one slide of 32
+units) and Relaxed medium (1 mark, 2 boxes closed, one slide of 16).
+
+| Level | Boxes | Marks at the start | Result |
+|---|---|---|---|
+| tutorial 7 | 4 | 0, and none at any moment | pass |
+| numbered 100 | 11 | 7 | pass |
+| Daily 20261205 | 6 | 2 | pass |
+| Relaxed easy, medium, hard (stream 1) | 6, 7, 9 | 2, 3, 5 | pass |
+
+The model alone (no scene) was also swept: 23 levels (the 8 tutorials, numbered 9, 12, 20, 40,
+100, 150, three Dailies, Relaxed 1 and 2 in each band), 4 games each (two follow the solver 85
+percent of the time, two are random), with random Undo, Extra slot and Screwdriver, comparing the
+rest and the previews with the rule after every action. 92 games, 615 boxes closed, 86 wins, 38
+cascades, 147 Undos of an action that closed a box, losses and Undos after them: all equal.
+Command: `bash tools/test.sh bots/test_qa8_queue_marks.gd`.
+
+**Tray par, par time and the level itself.** After each walk the test checks that `level.queue`,
+`tray_par` and `par_time_s` are the same as before, so playing the scene never touches them. That
+the level the generator makes is the same as without the marks is the job of the golden levels test
+in the full run (`tests/logic/test_golden_levels.gd`); I did not rebuild it.
+
+**The edges.**
+
+- Undo before the slide starts, in the middle of the slide, and a run of Undos from the middle:
+  the marks go to rest at once, show the rest of the queue again, and the old slide never comes
+  back (30 steps checked).
+- A tap during the slide: a tap on the first and on the last mark changes no rule, shows no toast
+  and does not move the slide. A tap on a screw that closes nothing leaves the slide going left.
+  The slide only ever goes left and never goes below 0 (no bounce), sampled every 25 ms.
+- A close during a slide adds one place (16 units) per mark that leaves the line to the slide in
+  progress, and it then runs out. Found in a real solution (asserted that one exists), so it is the
+  real scene and not a made up case. A tap on a screw that closes nothing adds nothing.
+- Pause in the middle of the slide: the marks wait, and finish after Resume.
+- A new level in the same scene after a win: tutorial 7 after level 100 (no mark, none of 100's
+  colors), level 100 after a tutorial, the Daily started in the middle of level 100's slide (the
+  marks start at rest and the old slide does not move them), Retry in the middle of a slide, and a
+  Relaxed level after the Daily. The same through the app flow: win level 100, then play level 7
+  and level 100 again.
+- Screens: 320 x 568, 360 x 800, 412 x 915, 600 x 960 and the folded 840 x 720. The marks are on
+  the screen, 7 of them, and follow the rule after a close.
+
+**The slide's time.** Measured with the scene's own clock in 10 ms steps: the marks start to move
+0.85 s after the tap (the screw flies, the lid closes and the box leaves first; the previews wait
+for the same moment) and reach rest 0.27 s later with the ease out, to within 0.02 units, which is
+the 300 ms in UX checklist 24. The test allows 0.26 to 0.34 s.
+
+**Findings.** No bug found. Nothing Critical, High or Medium.
+
+| No | Rating | Finding |
+|---|---|---|
+| Q1 | Low, not a defect | The solver's order never makes a cascade on level 100, the Daily or the Relaxed levels used here, so the cascade cases search for a sequence that does. The tests now fail if none turns up (they printed and passed before). |
+| Q2 | Low, a limit of this test | Headless runs draw nothing. The test checks the colors as palette indices held by the HUD and the rectangles it would draw, not the pixels. The look (the outline against each wood theme, the 3 to 1 contrast, the wood themes) is for the developers' tests and the playtest or a screenshot run. |
+| Q4 | Low, wording | docs/UX.md 3.2.2 Motion says a cascade slides "16 x the number of boxes that closed". The code slides 16 per mark that left the line, which is the same while marks remain, but when fewer marks are left than boxes closed it is less (Relaxed medium: 1 mark, 2 boxes closed, slide 16, and no mark is left to jump). The player sees no jump, so the code is right and the sentence should say "per mark that moves up" or add "at most the marks there were". My first expectation followed the UX sentence and failed on that case; the test now follows what the player sees. |
+| Q3 | Low, a limit of this test | The marks were not read while the app was killed and restarted: the game keeps no mid-level state (a paused level starts over next time, 13e), so the first moment of a new run is the start, which is checked. |
+
+Not tested, as asked: the top bar clipping "Level 100" to "Level 10", which d8dfc59 fixes.
+
+Proof: `bash tools/test.sh bots/test_qa8_queue_marks.gd` ends `14 passed, 0 failed` (log in
+`build/qa8/qm9.txt`, after the review fixes). I also ran `bash tools/test.sh bots/test_qa4_acceptance.gd` because the GDD
+changed (before the review fixes): `10 passed, 0 failed`. The other suites were not rerun, as asked.

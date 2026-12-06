@@ -636,7 +636,10 @@ pause button are 256 units apart.
     other marks slide one place left, 16 units, in 300 ms with ease out, with no bounce, no
     fade and no glow, together with the previews' own slide. On a cascade (several boxes close in
     a row) each close adds its 16 units to the same slide, so the marks make one smooth slide of
-    16 x the number of boxes that closed (at most 16 x 8), never one slide after another.
+    16 units for each mark that moves up, which is the number of boxes that closed or the number
+    of marks there were, whichever is smaller (at most 16 x 8), never one slide after another.
+    When more boxes close than there were marks, the line simply empties: there is nothing left to
+    slide a second place, so no extra jump shows.
     Undo, Retry and a new level set the marks at once with no animation (the previews do the
     same). While a slide runs and Undo is used, the slide ends at once. There is no Reduce motion
     setting in the game; if one is added, the slide becomes instant, as the previews' slide
