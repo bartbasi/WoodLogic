@@ -107,6 +107,12 @@ static func mismatches(scene: LevelScene, settled: bool = true) -> PackedStringA
 			out.append("box %d shown = %s" % [pos, str(box["shown"])])
 	if snap["preview"] != state.preview():
 		out.append("preview %s, expected %s" % [str(snap["preview"]), str(state.preview())])
+	if snap["queue_rest"] != state.queue_rest():
+		out.append("queue marks %s, expected %s" % [str(snap["queue_rest"]), str(state.queue_rest())])
+	if (snap["queue_rest"] as PackedInt32Array).size() > LevelLayout.MARK_MAX:
+		out.append("more than %d queue marks" % LevelLayout.MARK_MAX)
+	if settled and absf(float(snap["queue_slide"])) > 0.0001:
+		out.append("the queue marks are still %.2f units out of place" % snap["queue_slide"])
 	if snap["tray"] != tray:
 		out.append("tray %s, expected %s" % [str(snap["tray"]), str(tray)])
 	if snap["tray_slots"] != tray.size():

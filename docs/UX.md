@@ -289,13 +289,17 @@ layouts tagged with it must be redone by the ux-designer; do not just stretch th
 |-|-|-|-|
 | `[C:open]` | open boxes at once | 2 | boxes row (3.2.2), box width, the out of room rule |
 | `[C:slots]` | slots per box | 3 | open box width 92 (3 wells of 24 + gaps), lid closes on slot 3, preview box |
-| `[C:prev]` | boxes previewed in the queue | 2 | preview boxes 62 wide each, boxes row total width |
+| `[C:prev]` | boxes previewed in the queue | 2 | preview boxes 62 wide each, boxes row total width, where the queue marks start (under the first preview) |
+| `[C:rest]` | boxes after the previewed ones, shown as marks | at most 8 (36 screws is 12 boxes, less 2 open and 2 previewed) | the queue marks line: 8 x 13 + 7 x 3 = 125 units, under the 132 wide previews (3.2.2) |
 | `[C:tray]` | tray slots | **5, 4 or 3 by level** (3.2.2): 5 up to level 11 and in the tutorial, 4 on levels 12 to 20, 3 from level 21 and in the daily, Relaxed 5 `[GDD: pending]`; plus 1 with Extra slot | tray frame width 160, 210 or 260 (210, 260 or 310 with Extra slot); the tray warning at one free slot |
 
 Width check for the boxes row (usable width 336 = 360 minus 12 each side):
 `open * 92 + (open - 1) * 8 + 12 + prev * 62 + (prev - 1) * 8`. With the defaults that is
 `2*92 + 8 + 12 + 2*62 + 8 = 336`. It fits exactly. Any change that makes it larger than 336
-needs a new layout (smaller wells down to 20 units, or two rows). Ask the ux-designer.
+needs a new layout (smaller wells down to 20 units, or two rows). Ask the ux-designer. The
+queue marks line (3.2.2) needs at most `8 x 13 + 7 x 3 = 125`, at most the previews' own width
+`prev * 62 + (prev - 1) * 8 = 132`; with fewer previews, or more screws per level, it needs a new
+layout too.
 
 Tray width check: `slots * 44 + (slots - 1) * 6 + 16` must be at most 336. Three slots: 160.
 Four: 210. Five: 260. Six (five plus Extra slot, the most there ever is): 310. Seven would need
@@ -461,7 +465,8 @@ to a **rail** on the right so the board can use the full height.
 3. The top bar spans the full width at the top (44 x f tall). The board panel is on the left,
    under it, Pw wide and Hc - 48 x f - 8 tall, with the scaled core centered in it. The rail is
    on the right, same height, 8 from the edge.
-4. The rail holds, top to bottom, the open boxes (one row), the preview boxes (one row), the
+4. The rail holds, top to bottom, the open boxes (one row), the preview boxes (one row, with the
+   queue marks line under it, 6 units taller than the previews alone, 3.2.2), the
    tray, and the helper bar, all at scale f, centered, with the free space shared evenly
    between the four groups. The helper bar sits at the bottom of the rail, where a thumb
    rests.
@@ -500,7 +505,8 @@ Detail for the unfolded foldable, 840 x 720 (Wc 840, Hc 680, 1.25 dp per unit, s
   That is larger, so split is used.
 - Layout: top bar 840 x 35. Under it on the left, the board panel 528 x 634 with the core drawn
   528 x 553, 40 units of back board above and below. On the right, the rail 288 x 634 holding
-  the open boxes (each 74 x 45), the preview boxes (50 x 35), the tray (5 slots of 35) and
+  the open boxes (each 74 x 45), the preview boxes (50 x 35, queue marks 10 x 6 under them),
+  the tray (5 slots of 35) and
   the helper bar (buttons 83 x 45) spaced evenly down it. A screw head is 43 across and its
   target 74 across. Every rail button is 38 units tall or more, which is 48 dp.
 - Under the current stretch settings the engine would report this window shape as 747 x 640
@@ -517,14 +523,16 @@ arrangement looks like one workbench, and the same panel continues behind the to
 | Item | Rect (x, y, w, h) at base | Notes |
 |-|-|-|
 | Coffee cup (from level 4, when the coffee switch is on) | 4, 0, 48, 44 | an icon only cup, quiet; target 48 x 48 (grows 4 into the gap below); accessible name "Buy me a coffee"; see 1.7 for why it is here and how it is kept safe |
-| Level label | 56, 0, 92, 44 | Heading size 18 bold: "Level {n}" (16 from level 1000 on). For the daily: "Daily". For relaxed: "Relaxed". |
+| Level label | 56, 0, 92, 44 | Heading bold, "Level {n}", starting at size 18 and stepping down one unit at a time until the whole text fits the plaque's text width (plaque width minus 12), floor 13. Levels 1 to 99 keep 18. It is never clipped: "Level 100" must read "Level 100". For the daily: "Daily". For relaxed: "Relaxed". |
 | Timer and pips | 150, 0, 86, 44 | timer "m:ss" (Body 16) and two small pips, see below. Hidden in Relaxed. |
 | Star bank | 238, 0, 64, 44 | star icon and the total, e.g. "128". Hidden in Relaxed. |
 | Pause button | 308, 0, 48, 44 | target is 48 x 48 (grows 4 into the gap below). Pause icon (two bars). Label for screen readers: "Pause". |
 
 Without the cup (levels 1 to 3, the coffee switch off, or while the clear screen, the out of
 room sheet, a sheet or a dialog shows), the bar goes back to the version below, so it never has
-an empty gap at the left: the level label is 12, 0, 96, 44 at Heading size 20; the timer and pips
+an empty gap at the left: the level label is 12, 0, 96, 44 at Heading size 20, with the same fit
+rule (start at 20, step down one unit at a time until the whole label fits, floor 13; levels 1 to
+99 keep 20); the timer and pips
 at 112, 0, 108, 44; the star bank at 224, 0, 76, 44; the pause button unchanged. The cup and the
 pause button are 256 units apart.
 
@@ -572,6 +580,74 @@ pause button are 256 units apart.
   vertically centered in the row. Each has a painted lid in the box's color with its symbol at
   20 units, black or white by contrast. They carry no wells. The first preview is the next to
   slide in.
+- **Queue marks `[C:rest]` (decided by Bart, 5 December 2026).** Every box still in the queue
+  after the previewed ones is shown as one small mark in its box color, in queue order. They show
+  on every level of every kind (tutorial, numbered, Daily, Relaxed), follow the play state at all
+  times (a box closing, a cascade, Undo, Retry) and change no rule. The marks are drawn by the
+  level HUD beside the chevron and the previews, in code, with no asset.
+  - **Where:** one line directly under the two previews, in the 10 unit strip of the row that is
+    empty today (the previews end at y 54 and the row at y 64). Nothing Bart saw moves: the boxes,
+    the previews, the chevron, the board and every band keep their places and sizes.
+  - **Size and place (row at box scale 1, x from the left of the 360 wide content column, y from
+    the top of the row):** each mark is 13 wide and 7 tall with a corner of 2, with a pitch of 16
+    (a gap of 3). Mark k (k = 0 is the first box after the previews) has its top left at
+    x = 216 + 16 k and y = 56, which is the first preview's top left plus (16 k, 46). That leaves 2
+    units between the previews and the marks, and 1 unit to the row's bottom edge, which is 4
+    units above the tray band. In code: `preview_pos[0] + Vector2(16 k, 46) * box_scale`, sizes
+    times `box_scale`. The line is left aligned with the first preview and never reaches past the
+    second preview's right edge (x 348).
+  - **The same on tall screens and tablets:** the marks belong to the row, not to the bar. On a
+    tall phone the row stays 64 tall and centered in its taller bar, so the marks keep their
+    place under the previews. On tablets and foldables the whole row (and the marks) scale by
+    `box_scale`, as the previews do. At the smallest `box_scale` of 0.7 a mark is 9.1 wide and
+    4.9 tall (a 3 unit gap becomes 2.1), which is still at least 7 dp tall, as on a phone,
+    because a unit covers more than 1.4 dp on those screens.
+  - **In the split arrangement (3.2.1a):** the same rule relative to the preview pair, which is
+    centered in the rail. The previews' row in the rail grows from 52 to 58 units (times f) so the
+    marks have room under the previews: the previews keep their 4 unit offset from the top of
+    their row, and the marks sit at `preview_pos[0] + Vector2(16 k, 46) * f`. The rail's free
+    space is still shared evenly between the groups, so the previews move up and the tray down
+    by 2 f each, and nothing else in the rail moves. The rail never gets crowded: even the
+    smallest allowed split (Hc 424) leaves more than 100 units of free space after the groups.
+  - **How many.** At most 8. The most screws any level has is 36 (GDD checklist 24), which is 12
+    boxes: 2 open, 2 previewed, so the longest rest is 8. Eight marks take 8 x 13 + 7 x 3 = 125
+    units, which fits under the previews (132 wide). A level with fewer screws has fewer marks.
+    More than 8 cannot happen and a test asserts it; if it ever did, only the first 8 are drawn.
+    No digit, plus sign or "more" mark is ever drawn. **When the rest is empty, nothing is drawn:**
+    no outline, no slots, no placeholder.
+  - **Reading order.** Left to right, and the leftmost mark is the next to move up. This is the
+    same direction as the previews (the left preview is the next to slide in), and it continues
+    them: at the next box close the left preview opens, the right preview takes its place, and
+    the leftmost mark becomes the right preview.
+  - **Look.** A flat rounded rectangle in the box's own color, exactly the color its preview lid
+    has in the current theme, with a 1 unit outline (inside the 13 x 7), no shadow, no gloss, no
+    symbol. The outline is black or white, whichever contrasts more with the wood behind the
+    row, and must be at least 3 to 1 against that wood (the same pick as the symbol ink in 7.4). It
+    is checked on every wood. Marks are drawn at the same opacity as the previews and never
+    glow or pulse.
+  - **Symbols.** The marks carry no symbol, with symbols on or off. At 13 x 7 units (about 2
+    x 1 mm on a 160 dpi phone) no symbol of at least 2 unit strokes is readable, and a smaller
+    shape would only be noise. The marks are therefore a color aid, and they are the one place
+    where color is the main signal (see 7.4). The count and the order are still carried by shape
+    and position, and every mark becomes a preview, with its symbol at 20 units, before it is
+    needed.
+  - **Motion.** The marks are quiet. When a box closes and the queue moves up, the leftmost
+    mark leaves the line at once (it is the box that has just become the right preview) and the
+    other marks slide one place left, 16 units, in 300 ms with ease out, with no bounce, no
+    fade and no glow, together with the previews' own slide. On a cascade (several boxes close in
+    a row) each close adds its 16 units to the same slide, so the marks make one smooth slide of
+    16 x the number of boxes that closed (at most 16 x 8), never one slide after another.
+    Undo, Retry and a new level set the marks at once with no animation (the previews do the
+    same). While a slide runs and Undo is used, the slide ends at once. There is no Reduce motion
+    setting in the game; if one is added, the slide becomes instant, as the previews' slide
+    does. Nothing in this paragraph makes a sound.
+  - **Not a control.** The marks have no touch target, no text and no sound. They sit in the
+    boxes row, outside the board panel, so a touch on them does nothing and shows no toast (as a
+    touch on a preview). They add nothing for screen readers: the level screen has no accessible
+    text for the previews either (7.6), and the marks follow what the previews do.
+  - **Tutorial level 7.** Its queue has no boxes after the two previews, so no marks show and the
+    steady ring round the previews is as before. If a tutorial ring is ever drawn on a level
+    with marks, the ring goes round the previews only and the marks stay outside it.
 - On tall screens the row height grows to 76 by adding space around the boxes. Their widths do
   not change, because the row is already full.
 
@@ -1591,7 +1667,7 @@ touch down).
 | Tap a free screw, a box with a free slot of its color is open | the head lifts 4 units and turns; after 120 ms the screw rises and flies in a curve (about 350 ms) to the free slot, still turning; on landing the well pops (scale 1.0 to 1.15 and back in 150 ms) | ratchet, then pop as it comes free, clink on landing | 16 ms |
 | Tap a free screw, no matching open box | same turn and flight, to the leftmost free tray slot; the slot pops on landing | ratchet, pop, clink (duller than the box clink) | 16 ms |
 | The tray reaches one free slot `[C:tray]` | the free slot nudges (scale 1.0 to 1.08 and back in 300 ms) and the warning state shows (3.2.2) | one gentle tick, once | at landing |
-| A box's last slot fills `[C:slots]` | the lid closes (200 ms); then the box slides out (300 ms) and the next one slides in (300 ms) with a small bounce; the preview boxes slide one place and a new one appears | lid sound | at landing |
+| A box's last slot fills `[C:slots]` | the lid closes (200 ms); then the box slides out (300 ms) and the next one slides in (300 ms) with a small bounce; the preview boxes slide one place and a new one appears, and the queue marks slide one place left (16 units, 300 ms, ease out, no bounce; 3.2.2) | lid sound | at landing |
 | New box arrives and the tray holds matching screws | each matching tray screw jumps to the box in tray order, 120 ms apart, in an arc | a clink per screw, rising a little in pitch | at the slide in |
 | A plank loses its last screw | it hangs for 80 ms, then falls off the board with a turn and goes out of sight; a soft dust puff appears where it fell | wooden knock | at the tap |
 | A plank is down to one screw | it swings about that screw to its resting angle, a damped swing of about 0.7 seconds with a little overshoot | soft creak | at the tap |
@@ -1718,6 +1794,7 @@ flashes (section 7.5).
 | Selected swatch | outline | check mark |
 | Locked swatch | dimmed | padlock icon and caption |
 | Pips | fill | filled shape versus outline |
+| Queue marks (3.2.2) | the box color | **the one exception:** the marks are too small for a symbol (13 x 7 units). Their count and order are carried by position, an outline picks them out from the wood, and every box shows its symbol as a preview before it is needed |
 | Active dock tab | raised plaque | a 3 unit bar above the label and a bold label |
 | Map node states | badge color | stars filled or outline, play triangle, padlock, size and border |
 | Danger button | red tone | the label "Erase everything" and its position below the safe choice |
@@ -1776,6 +1853,28 @@ For the lead to pass on.
   (inputs Wc, Hc, dpu; outputs b, f, stacked or split) is in 3.2.1a, and needs the safe area
   and the device's dp per unit.
 - **audio-dev:** sound list is the brief's; a button press reuses the knock quietly.
+- **New from 5 December 2026 (Phase 8, queue marks, 3.2.2):**
+  - **gameplay-dev:** the smallest build. In `LevelLayout` add one read only function, for
+    example `mark_rect(k: int) -> Rect2`, equal to `preview_pos[0] + Vector2(16 k, 46) *
+    box_scale` with size `Vector2(13, 7) * box_scale`; in `_split` make the previews' row 58 f
+    instead of 52 f in `used` and in the `tray_y` step (3.2.1a). In the level HUD, on its own
+    small node (not in the cached top part, because the marks move), draw the marks with
+    `draw_rect` (a fill, then a 1 unit outline;
+    the corner of 2 may be square if rounding costs more than it is worth) using the same color
+    lookup the preview boxes use for the box color, and the same black or white pick as the
+    symbol ink for the outline. The HUD gets the list of colors (`set_queue_rest(colors)`) and a
+    slide offset in units, which it tweens to 0 over 300 ms ease out on every close, adding 16
+    per box closed, and sets to 0 at once on Undo, Retry and a new level. Redraw only while the
+    offset moves or the list changes. No new node, no new asset, no new setting.
+  - **level-engine-dev:** the read only accessor `PlayState.queue_rest() -> PackedInt32Array`
+    (already in the working tree) is all the logic needs. It changes no state and no rule.
+  - **graphic-designer:** nothing new is needed (no renderer in `src/render/`). Only check the
+    outline contrast against every wood on the first screenshots.
+  - **qa-tester:** a test that after every tap of the random bot, including Undo, the marks equal
+    `queue_rest()` and have at most 8 entries; a layout test that every mark rect lies inside the
+    row, 2 units under the previews, and never past the second preview's right edge, at 360 x
+    640, 360 x 800 and a split size.
+  - **ui-dev, audio-dev:** nothing.
 - **New from 3 December 2026 (Phase 8, habit lines, 3.2.2a):**
   - **ui-dev:** the `habit_seen` integer in the save and its pick rule; the table of seven lines;
     the call from `_tray_moments` and from `_helper_sheet_done`; Info entry 8 (3.14).
@@ -1864,6 +1963,13 @@ For the lead to pass on.
     bold on at most two lines and not clipped, with no tray outline; never on a tutorial level,
     Retry, a replay, the Daily or Relaxed; never two on one level start; after "Got it" at level
     25 and after the tray closing at level 21; it stays at least 3.5 seconds and at most 6.
+24. Queue marks (3.2.2): under the two previews, left aligned with the first, each 13 x 7 with a
+    1 unit outline, at x 216 + 16 k and y 56 of the row at 360 x 640 (the same relative to the
+    previews in the split rail); nothing else on the screen moved from the version without them;
+    at most 8; none when the rest is empty; the leftmost is the next to move up; no symbol, text,
+    digit, touch response or sound; after a close they slide left in 300 ms with no bounce, after
+    a cascade in one slide, after Undo, Retry and a new level they are simply right; outline at
+    least 3 to 1 against the wood in every wood theme.
 
 ## 10. Decided by Bart
 
@@ -1934,6 +2040,12 @@ For the lead to pass on.
    ladder. They stay 3.5 to 6 seconds (the shrink line stays 2.5 to 6), have no tray outline,
    and a player who skips a tier sees only the highest line for their level. Say if you want
    the same 2.5 seconds as the shrink line, or the outline on some lines.
+
+3. **Queue marks (decided 5 December 2026, 3.2.2).** Built as you approved, with one honest
+   limit: at 13 x 7 units a mark cannot carry a symbol, so for a color blind player a mark shows
+   how many boxes are left and in what order they come, but not which colors. Their colors
+   become readable (with symbols) when each box reaches the preview row. Say if you want
+   something more for them, for example bigger marks, which would need the row to grow.
 
 **Pending for Phase 5:**
 - **Relaxed tray size.** The game designer is deciding whether Relaxed keeps 5 slots. This file

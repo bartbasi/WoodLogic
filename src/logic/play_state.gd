@@ -246,6 +246,13 @@ func preview() -> PackedInt32Array:
 	return _level.queue.slice(_next_box, mini(_next_box + _preview, _level.queue.size()))
 
 
+## The colors of the boxes still in the queue after the previewed ones, in queue order; empty
+## when there are none (R4, the rest of the queue). preview() followed by queue_rest() is
+## exactly the part of the queue that has not arrived yet. A read only: no rule looks at it.
+func queue_rest() -> PackedInt32Array:
+	return _level.queue.slice(mini(_next_box + _preview, _level.queue.size()))
+
+
 ## Per tray slot, the screw in it or -1 (5 slots, or 6 after Extra slot).
 func tray() -> PackedInt32Array:
 	return _tray.duplicate()

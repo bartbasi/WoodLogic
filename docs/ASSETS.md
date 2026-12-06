@@ -20,6 +20,7 @@ exports leave docs/ out.
 | Screws | src/render/screw_view.gd, shaders/screw.gdshader | one quad per screw: a contact shadow, a brushed metal rim, a domed enamel cap in the screw's color, and the drive recess cut in the shape of the color's symbol; the ghost look for covered screws |
 | Color symbols | src/render/palette.gd | nine filled polygons at unit radius, drawn as the screws' recess, on boxes and in the queue |
 | Boxes and the queue | src/render/box_view.gd, src/render/paint.gd | a small oak tray with three drilled wells, its color painted across the front with the symbol, and a thin lid, drawn with _draw panels and circles |
+| Queue marks, the boxes after the two previewed ones | src/level/level_hud.gd, src/level/level_layout.gd | up to eight small rounded rectangles under the previews, each filled with its box color from the palette and outlined in the light ink, drawn with a StyleBoxFlat in _draw; they slide left as boxes close |
 | The tray | src/render/tray_view.gd, src/render/paint.gd | a brushed steel parts tray with riveted ends and dished slots, warming toward amber with one slot left, drawn with _draw |
 | The pegboard and back board | src/render/board_view.gd, shaders/pegboard.gdshader | one full screen pass for the perforated, lamp-lit hardboard, and the theme's back board panels baked once |
 | Cached views | src/render/cached_drawing.gd, shaders/cached.gdshader | boxes, the tray, the HUD and the map nodes draw live while they change, then are captured into one texture and drawn as one rect |

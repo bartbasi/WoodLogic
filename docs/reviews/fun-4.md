@@ -446,3 +446,7 @@ sampled level forgives 0, and the closest call is an owl Daily at 4501 of 5000 a
 on tier 5 is the board to watch. Nothing in it changes my recommendation. Names: in the code the
 ceiling is G10c and the second look G11b, so tight endings, called G11b in point 2 and sessions
 2 and 5, is now G11c.
+
+**Bart, 5 December 2026:** he kept the second pass ("Yes") and approved the queue dots of point 3
+("yes"); GDD R4 and 12 item 13f now hold them. What is still open from this review (tight
+endings G11c, covering for crane, owl on tier 5) is in docs/LATER.md.

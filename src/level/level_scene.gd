@@ -28,6 +28,8 @@ const FLIGHT_LONG := 0.38
 const LID_CLOSE := 0.18
 const BOX_LEAVE := 0.22
 const BOX_ARRIVE := 0.26
+## The queue marks (UX 3.2.2): each box closed moves them one place (16 units) left, in 300 ms.
+const MARK_SLIDE := 0.3
 const JUMP_FLIGHT := 0.2
 const JUMP_STAGGER := 0.08
 const JUMP_AFTER_ARRIVAL := 0.15
@@ -122,6 +124,9 @@ var _box_color := PackedInt32Array()
 var _box_wells := PackedInt32Array()
 var _preview_views: Array[Node2D] = []
 var _preview_colors := PackedInt32Array()
+## The queue marks' slide in progress: how far right of rest they are (units), and its animation.
+var _rest_slide := 0.0
+var _rest_anim: LevelAnim
 var _tray_screws := PackedInt32Array()
 var _tray_shift := 0.0
 var _tray_warned := false
@@ -800,6 +805,7 @@ func _start_attempt() -> void:
 	_marks.clear()
 	_hint.hide_hint()
 	_clear_views()
+	_hud.set_queue_rest(PackedInt32Array())
 	_state = PlayState.start(_level)
 	if _state == null:
 		return
@@ -821,6 +827,7 @@ func _start_attempt() -> void:
 	_badge_override.clear()
 	_gift_anims.clear()
 	_hud.configure(_layout, _label(), _timer_visible(), _level.line)
+	_sync_queue_marks(true)
 	_refresh_helpers()
 	_sync_hud()
 	_apply_layout(true)
@@ -877,6 +884,8 @@ func _clear_views() -> void:
 	_action_to_tray = false
 	_swap_ghost = null
 	_swap_anim = null
+	_rest_anim = null
+	_rest_slide = 0.0
 
 
 func _build_views() -> void:
@@ -1186,6 +1195,7 @@ func _begin_action() -> void:
 
 func _end_action() -> void:
 	_sync_previews()
+	_sync_queue_marks()
 	_refresh_tray()
 	# The warning began with no screw flying to the tray (a helper, a box taking tray screws):
 	# its tick plays now, not at a landing.
@@ -1871,6 +1881,40 @@ func _sync_previews() -> void:
 			_slide(view, target, wait, BOX_ARRIVE, LevelAnims.EASE_OUT_CUBIC, 1.0)
 
 
+## The queue marks follow the logic's rest of the queue (GDD R4), never a rule of their own.
+## When boxes closed, the rest lost that many from its front and the marks slide that many places
+## left, together with the previews, as one slide (a close in the middle of a slide adds to it).
+## Anything else (Undo, Retry, a new level, a repair) sets them at once.
+func _sync_queue_marks(at_once: bool = false) -> void:
+	var want := _state.queue_rest()
+	var had := _hud.get_queue_rest()
+	if want == had:
+		return
+	var closed := had.size() - want.size()
+	if at_once or _instant or closed <= 0 or want != had.slice(closed):
+		if _rest_anim != null:
+			_rest_anim.cancel()
+			_rest_anim = null
+		_rest_slide = 0.0
+		_hud.set_queue_rest(want, 0.0)
+		return
+	var start := _rest_slide + LevelLayout.MARK_PITCH * closed
+	if _rest_anim != null:
+		_rest_anim.cancel()
+	_rest_slide = start
+	_hud.set_queue_rest(want, start)
+	var wait := maxf(0.0, _action_arrive - _anim_time)
+	_rest_anim = LevelAnims.Timed.new(wait, MARK_SLIDE, _rest_step.bind(start))
+	_anims.append(_rest_anim)
+
+
+func _rest_step(p: float, start: float) -> void:
+	_rest_slide = start * (1.0 - LevelAnim.out_cubic(p))
+	_hud.set_queue_slide(_rest_slide)
+	if p >= 1.0:
+		_rest_anim = null
+
+
 ## A box that an undo brought back slides down into its place again with the screws in it.
 func _reopen_box(box: Node2D, inside: PackedInt32Array) -> void:
 	var rise := Vector2(0.0, -70.0 * _layout.box_scale)
@@ -2097,6 +2141,9 @@ func _reconcile() -> void:
 			elif st == PlayState.FIXED:
 				slot.pose(Vector2.ZERO, 0.0)
 	var mismatch := _tray_screws != tray or _preview_colors != _state.preview()
+	if _hud.get_queue_rest() != _state.queue_rest():
+		_fixes += 1
+		_sync_queue_marks(true)
 	for pos: int in _box_views.size():
 		if _box_color[pos] != _state.open_box(pos).x or _state.box_screws(pos) != _box_wells.slice(pos * wells, (pos + 1) * wells):
 			mismatch = true
@@ -2109,6 +2156,7 @@ func _ev_undone_all() -> void:
 	_tray_screws = _state.tray()
 	LevelViews.setup_tray(_tray_view, _tray_screws.size())
 	_rebuild_boxes_and_planks()
+	_sync_queue_marks(true)
 
 
 # == Time ==
@@ -2365,4 +2413,6 @@ func debug_snapshot() -> Dictionary:
 		"note_rect": _hud.note_rect(),
 		"note_frame": _hud.get_note_frame(),
 		"note_outline": _hud.note_outline_shown(),
+		"queue_rest": _hud.get_queue_rest(),
+		"queue_slide": _hud.get_queue_slide(),
 	}

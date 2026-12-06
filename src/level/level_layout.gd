@@ -29,6 +29,14 @@ const PREVIEW_W := 62.0
 const PREVIEW_H := 44.0
 const BOX_GAP := 8.0
 const CHEVRON_W := 12.0
+## The queue marks under the previews (UX 3.2.2, GDD R4): at most 8 of 13 by 7, 16 apart, their
+## top left 46 units below the first preview's. In the split rail the previews' row is 58 tall.
+const MARK_W := 13.0
+const MARK_H := 7.0
+const MARK_PITCH := 16.0
+const MARK_DY := 46.0
+const MARK_MAX := 8
+const SPLIT_PREVIEW_ROW := 58.0
 const WELL_FIRST_X := 18.0
 const WELL_STEP := 28.0
 const WELL_Y := 20.0
@@ -136,11 +144,11 @@ func _split(open: int, previews: int, f_floor: float, b_value: float) -> void:
 	var body_h := hc - 48.0 * f - 8.0
 	panel = Rect2(x0 + 8.0, body_y, wc - rail_w - 24.0, body_h)
 	rail = Rect2(x0 + wc - 8.0 - rail_w, body_y, rail_w, body_h)
-	var used := (BOXES_H + PREVIEW_H + 8.0 + TRAY_H + HELPER_H) * f
+	var used := (BOXES_H + SPLIT_PREVIEW_ROW + TRAY_H + HELPER_H) * f
 	var gap := maxf(0.0, (body_h - used) / 3.0)
 	var open_y := body_y
 	var prev_y := open_y + BOXES_H * f + gap
-	var tray_y := prev_y + (PREVIEW_H + 8.0) * f + gap
+	var tray_y := prev_y + SPLIT_PREVIEW_ROW * f + gap
 	var helper_y := tray_y + TRAY_H * f + gap
 	boxes_bar = Rect2(rail.position.x, open_y, rail_w, BOXES_H * f)
 	tray_bar = Rect2(rail.position.x, tray_y, rail_w, TRAY_H * f)
@@ -173,6 +181,14 @@ func _place_boxes(open: int, previews: int, open_x: float, open_y: float, prev_y
 func _place_core() -> void:
 	var core := Vector2(CORE_W, CORE_H) * b
 	core_origin = panel.position + (panel.size - core) * 0.5
+
+
+## Where queue mark k goes, in scene units (k = 0 is the first box after the previews). An empty
+## rect when the layout has no previews.
+func mark_rect(k: int) -> Rect2:
+	if preview_pos.is_empty():
+		return Rect2()
+	return Rect2(preview_pos[0] + Vector2(MARK_PITCH * k, MARK_DY) * box_scale, Vector2(MARK_W, MARK_H) * box_scale)
 
 
 ## Where a well's center is, in scene units.

@@ -80,13 +80,13 @@ one commit that built them, which returns the earlier build.
 
 | Decision | This build does | Options | I suggest | Your choice |
 |-|-|-|-|-|
-| Wrong moves forgiven on 21 to 40 (your 22 October line says 2) | at least 1 on every level 21 to 34, nearly always exactly 1; the earlier build had some levels at 0 | keep / go back to the earlier build / other | keep: 2 would need the easier rung's digs | |
-| Band edges (a few levels easier or harder than their rung) | a second look with more games for the careless and one ahead players, not the digger | keep / add the digger look (three more boards leave the late levels) / go back | keep | |
-| Crane | in no mode now (it could not fit tier 5 with the second look) | accept / go back to the earlier build until crane has more covering | accept, and cover crane later | |
-| Schedule from level 100 | tiers 7, 8, 8, 9, 10 | keep / 8, 8, 9, 9, 10 / 8, 9, 9, 10, 10 | keep: it has a breather | |
-| Queue dots (the rest of the box queue as small dots) | no dots | yes / no | yes, not a blocker | |
-| The on-ramp (random tapping wins about half of 9 to 11) | an easy start | keep / start the wall at level 9 | keep | |
-| Habit lines | at least 3.5 seconds, no outline | keep / change (say what) | keep, unless your answers above say otherwise | |
+| Wrong moves forgiven on 21 to 40 (your 22 October line says 2) | at least 1 on every level 21 to 34, nearly always exactly 1; the earlier build had some levels at 0 | keep / go back to the earlier build / other | keep: 2 would need the easier rung's digs | keep ("Yes") |
+| Band edges (a few levels easier or harder than their rung) | a second look with more games for the careless and one ahead players, not the digger | keep / add the digger look (three more boards leave the late levels) / go back | keep | keep ("Yes") |
+| Crane | in no mode now (it could not fit tier 5 with the second look) | accept / go back to the earlier build until crane has more covering | accept, and cover crane later | accept ("Yes") |
+| Schedule from level 100 | tiers 7, 8, 8, 9, 10 | keep / 8, 8, 9, 9, 10 / 8, 9, 9, 10, 10 | keep: it has a breather | keep (no remark, the default stands) |
+| Queue dots (the rest of the box queue as small dots) | no dots | yes / no | yes, not a blocker | yes ("yes") |
+| The on-ramp (random tapping wins about half of 9 to 11) | an easy start | keep / start the wall at level 9 | keep | keep (no remark, the default stands) |
+| Habit lines | at least 3.5 seconds, no outline | keep / change (say what) | keep, unless your answers above say otherwise | keep (no remark, the default stands) |
 
 ## Where the numbers are
 
@@ -101,8 +101,16 @@ one commit that built them, which returns the earlier build.
 - On-ramp: GDD 6.9.2 and 12 item 22g; qa-7 section 4 (random wins 56 percent on 9 to 11).
 - Habit lines: GDD 6.9.8; UX 3.2.2a (the words and the timing); fun-4 point 7.
 
+## Bart's answers (5 December 2026)
+
+Bart played the build on his phone. His words: "Love the new game! This is great." On keeping
+the second pass (one forgiven wrong move on 21 to 34, the second look, crane out): "Yes". On the
+queue dots: "yes". On anything from his play that felt off: "nope, played great". He was told
+that with no remarks the form's other defaults stand, so the schedule from level 100, the on-ramp
+and the habit lines stay as built. He did not fill in the stretch table or the seven questions,
+so they are left blank here.
+
 ## What happens next
 
-Send the answers to the lead in any form. I turn them into a ranked fix list in this folder
-(`gate-3-fixes.md`): bugs first, then fun and readability, then polish, each with the answer it
-comes from and a concrete change. You approve the list before anyone works on it.
+Nothing to fix: no answer asks for a change, so there is no gate-3-fixes.md. The one new piece
+of work is the queue dots Bart approved (GDD R4 and section 12 item 13f; UX gives the look).

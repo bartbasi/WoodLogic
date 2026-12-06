@@ -367,6 +367,141 @@ func test_r21_e5_a_cascade_runs_in_one_tap() -> void:
 	check_eq(state.preview(), PackedInt32Array([0]), "A is next")
 
 
+# The rest of the queue (R4, Bart, 5 December 2026): queue_rest(), a read for the view.
+
+## `boxes` bars one above the other on one layer, so nothing is ever covered: bar k holds three
+## screws of color k, and the queue is 0, 1, 2 and so on, one box per bar.
+func _bars(boxes: int) -> PlayState:
+	var planks := []
+	var queue := []
+	for k: int in boxes:
+		var y := 6 + 11 * k
+		planks.append(Kit.bar(0, [[20, y], [66, y]], 10, [[22, y], [43, y], [64, y]], [k, k, k]))
+		queue.append(k)
+	return PlayState.start(Kit.level(planks, queue))
+
+
+## The three screws of bar k in _bars.
+func _bar(state: PlayState, k: int) -> Array:
+	var y := 6 + 11 * k
+	return [Kit.screw_at(state.level(), 22, y), Kit.screw_at(state.level(), 43, y), Kit.screw_at(state.level(), 64, y)]
+
+
+func test_r4_the_rest_of_the_queue_at_the_start() -> void:
+	var state := _bars(8)
+	check_eq([state.open_box(0).x, state.open_box(1).x], [0, 1], "boxes 0 and 1 are open")
+	check_eq(state.preview(), PackedInt32Array([2, 3]), "2 and 3 are previewed")
+	check_eq(state.queue_rest(), PackedInt32Array([4, 5, 6, 7]), "the rest: 4 to 7, in queue order")
+	check_eq(_house(E4_COLORS, E4_QUEUE).queue_rest(), PackedInt32Array([2]), "the house: the fifth box, C")
+	# A read: nothing changes, and the array handed out is the caller's own.
+	var before := state.snapshot()
+	var rest := state.queue_rest()
+	rest[0] = 7
+	check_eq(state.queue_rest(), PackedInt32Array([4, 5, 6, 7]), "changing the copy changes nothing")
+	check_eq(state.snapshot(), before, "the snapshot is the same")
+
+
+func test_r4_the_rest_moves_on_when_a_box_closes() -> void:
+	var state := _bars(8)
+	_play(state, _bar(state, 0))
+	check_eq(state.open_box(0), Vector2i(2, 0), "box 0 closed and 2 took its place")
+	check_eq(state.preview(), PackedInt32Array([3, 4]), "3 and 4 are previewed")
+	check_eq(state.queue_rest(), PackedInt32Array([5, 6, 7]), "the rest loses its first box")
+
+
+func test_r4_e5_the_rest_moves_on_by_two_in_a_cascade() -> void:
+	var state := _bars(8)
+	_play(state, _bar(state, 2))
+	check_eq(state.tray().slice(0, 3), PackedInt32Array(_bar(state, 2)), "the three 2s in the tray")
+	var one := _bar(state, 1)
+	_play(state, [one[0], one[1]])
+	var r := state.tap(one[2])
+	check_eq(r.of_kind(LogicEvent.BOX_ARRIVED).size(), 2, "two boxes arrive in one tap: %s" % r.describe())
+	check_eq(state.open_box(1), Vector2i(3, 0), "1 closed, 2 arrived and closed from the tray, 3 is open")
+	check_eq(state.preview(), PackedInt32Array([4, 5]), "4 and 5 are previewed")
+	check_eq(state.queue_rest(), PackedInt32Array([6, 7]), "the rest after the cascade")
+	# The house's E5 cascade empties its rest.
+	var house := _house(E5_COLORS, E5_QUEUE)
+	check_eq(house.queue_rest(), PackedInt32Array([0]), "E5: the second A waits")
+	_play(house, [13, 4, 5, 8, 9, 11])
+	check_eq([house.preview(), house.queue_rest()], [PackedInt32Array([0]), PackedInt32Array()], "E5: A is previewed, nothing after it")
+
+
+func test_r4_r26_undo_grows_the_rest_back() -> void:
+	var state := _bars(8)
+	var zero := _bar(state, 0)
+	_play(state, [zero[0], zero[1]])
+	state.tap(zero[2])
+	check_eq(state.queue_rest(), PackedInt32Array([5, 6, 7]), "after the close")
+	check(state.undo().ok, "undo the tap that closed the box")
+	check_eq(state.preview(), PackedInt32Array([2, 3]), "the preview is back")
+	check_eq(state.queue_rest(), PackedInt32Array([4, 5, 6, 7]), "and so is the rest")
+	# Undoing a cascade (1 closes, 2 arrives and closes from the tray, 3 arrives) gives back
+	# both boxes.
+	var cascade := _bars(8)
+	_play(cascade, _bar(cascade, 2))
+	var one := _bar(cascade, 1)
+	_play(cascade, [one[0], one[1]])
+	cascade.tap(one[2])
+	check_eq(cascade.queue_rest(), PackedInt32Array([6, 7]), "after the cascade")
+	check(cascade.undo().ok, "undo the cascade")
+	check_eq(cascade.preview(), PackedInt32Array([2, 3]), "the preview is back")
+	check_eq(cascade.queue_rest(), PackedInt32Array([4, 5, 6, 7]), "both boxes are back in the rest")
+
+
+func test_r4_the_rest_is_empty_with_two_boxes_or_fewer_to_come() -> void:
+	check_eq([_bars(4).preview(), _bars(4).queue_rest()], [PackedInt32Array([2, 3]), PackedInt32Array()], "four boxes: two previewed, no rest")
+	check_eq([_bars(3).preview(), _bars(3).queue_rest()], [PackedInt32Array([2]), PackedInt32Array()], "three boxes: one previewed")
+	check_eq(_bars(2).queue_rest(), PackedInt32Array(), "two boxes: both open")
+	var state := _bars(8)
+	for k: int in 4:
+		_play(state, _bar(state, k))
+	check_eq([state.preview(), state.queue_rest()], [PackedInt32Array([6, 7]), PackedInt32Array()], "four closed: the last two are previewed")
+	_play(state, _bar(state, 4))
+	check_eq([state.preview(), state.queue_rest()], [PackedInt32Array([7]), PackedInt32Array()], "five closed")
+	var house := _house(E4_COLORS, E4_QUEUE)
+	_play(house, E4_SETUP + [0, 1])
+	check_eq([house.preview(), house.queue_rest()], [PackedInt32Array(), PackedInt32Array()], "the house with its queue run out")
+
+
+## Every box of the queue is closed, open, previewed or in the rest, each once, and preview()
+## then queue_rest() is the queue from the next box on.
+func _check_queue_parts(state: PlayState, closed: Array, where: String) -> void:
+	var queue := state.level().queue
+	var waiting := state.preview()
+	waiting.append_array(state.queue_rest())
+	check_eq(waiting, queue.slice(int(state.snapshot()["next_box"])), "%s: preview and rest are the queue still to come" % where)
+	var parts: Array = closed.duplicate()
+	for position: int in Tuning.open_boxes:
+		if state.open_box(position).x >= 0:
+			parts.append(state.open_box(position).x)
+	parts.append_array(Array(waiting))
+	parts.sort()
+	var whole := Array(queue)
+	whole.sort()
+	check_eq(parts, whole, "%s: closed, open, previewed and the rest make up the queue" % where)
+
+
+func test_r4_open_preview_and_rest_account_for_every_box_along_a_solved_game() -> void:
+	check(LevelCatalog.load_all(), "the catalog loads")
+	var g := LevelCatalog.get_level(LevelData.NUMBERED, 30, "")
+	var state := PlayState.start(g.level)
+	check(g.level.queue.size() > Tuning.open_boxes + Tuning.preview, "level 30 has a rest at the start (%d boxes)" % g.level.queue.size())
+	var closed := []
+	var rests := 0
+	_check_queue_parts(state, closed, "start")
+	for s: int in g.solve.solution:
+		var r := state.tap(s)
+		check(r.ok, "tap %d: %s" % [s, r.describe()])
+		for e: LogicEvent in r.of_kind(LogicEvent.BOX_CLOSED):
+			closed.append(e.color)
+		rests += 1 if not state.queue_rest().is_empty() else 0
+		_check_queue_parts(state, closed, "after tap %d" % s)
+	check_eq(state.status(), PlayState.WON, "the solution wins")
+	check_eq(closed.size(), g.level.queue.size(), "every box closed")
+	check(rests > 0, "the rest showed for part of the game")
+
+
 # Win and loss (R22 to R25).
 
 func test_r22_e4_the_house_is_won_when_every_screw_is_boxed() -> void:

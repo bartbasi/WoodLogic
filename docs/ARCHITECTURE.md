@@ -217,6 +217,7 @@ func plank_outline(plank: int) -> PackedVector2Array   # current pose, gu
 func open_box(position: int) -> Vector2i       # (color or -1, screws in it 0..3)
 func box_screws(position: int) -> PackedInt32Array   # the screw in each filled well, in order
 func preview() -> PackedInt32Array             # the next colors in the queue, up to `preview`
+func queue_rest() -> PackedInt32Array          # the colors after the previewed boxes, in queue order (GDD R4); empty when none
 func tray() -> PackedInt32Array                # per slot: screw id or -1 (5 or 6 slots)
 func tray_uses() -> int
 func helpers_used() -> PackedStringArray       # helpers used this attempt, each name once

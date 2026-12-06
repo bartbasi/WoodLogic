@@ -17,7 +17,6 @@ Screens and accessibility (ux-designer):
 
 Play (game-designer):
 
-- Show the rest of the box queue as small colored dots after the two previewed boxes.
 - If hard levels feel too soft at Gate 1, try a 4 slot tray as a second lever, after smarter coloring.
 
 Look (graphic-designer):
@@ -135,12 +134,17 @@ QA (qa-tester):
 
 Play (game-designer, ux-designer, lead):
 
-- **Show the rest of the box queue as small colored dots** (first listed in Phase 1). Both
-  designers now recommend it: from level 35 the levels ask the player to plan which colors
-  come back soon, and three of the new habit lines point at the box queue. Without the dots a
-  player learns the queue by retrying, which is memory, not logic. The game designer measured
-  that seeing the whole queue does not make levels easier for a test player, so it is a
-  readability change. The level 50 line could then say that the dots show what comes next.
+- **Queue marks a color blind player can read.** The marks for the rest of the box queue
+  (built on 5 December 2026, UX 3.2.2) are 13 by 7 units, too small for a symbol, so they
+  show how many boxes are left and in what order but tell colors apart by color alone. Every
+  box still shows its symbol as a preview before it is needed. Two ways to do better: larger
+  marks (the boxes row would have to grow) or a tap that shows the whole queue with symbols
+  (a new control, so it needs Bart's yes).
+- **A Reduce motion setting,** if the slide of the queue marks or any other motion ever needs
+  one. There is none today.
+- **Point the level 50 line at the marks.** Both designers suggest it, for example "Park
+  screws whose box comes soon. The dots show the order." The lines stay as Bart played them
+  until he asks.
 - **Tight endings as a rule (G11c).** Replay the coloring's own solution to the start of its
   last wave and play the test players from there, with a ceiling on their win share, so a
   level cannot be decided in its first five taps and coast after that.

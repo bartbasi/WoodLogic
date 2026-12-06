@@ -50,6 +50,13 @@ var _note := ""
 var _note_alpha := 0.0
 var _note_frame := Rect2()
 var _note_scale := 1.0
+## The queue marks (UX 3.2.2, GDD R4): the colors of the boxes after the previews, how far to the
+## right they are now (units at box scale, 0 at rest; a close slides it to 0), the node that
+## draws them and the one reused style box (a rounded fill with a 1 unit outline).
+var _rest := PackedInt32Array()
+var _rest_slide := 0.0
+var _rest_node: RestMarks
+var _rest_style: StyleBoxFlat
 ## The touch targets of the controls that can be pressed now: id to rectangle.
 var _rects := {}
 var _line_rect := Rect2()
@@ -81,7 +88,20 @@ class Part extends CachedDrawing:
 		return hud._part_rect(kind)
 
 
+## Draws the queue marks live, on a node of its own: they move for 300 ms after a box closes and
+## nothing else on the HUD should be redrawn with them. No touch target, no text.
+class RestMarks extends Node2D:
+	var hud: LevelHud
+
+	func _draw() -> void:
+		hud._paint_rest(self)
+
+
 func _init() -> void:
+	_rest_style = StyleBoxFlat.new()
+	_rest_style.set_corner_radius_all(2)
+	_rest_style.set_border_width_all(1)
+	_rest_style.border_color = rest_edge_color()
 	_top = Part.new()
 	_top.hud = self
 	_top.kind = 0
@@ -94,6 +114,9 @@ func _init() -> void:
 	_timer.hud = self
 	_timer.kind = 2
 	add_child(_timer)
+	_rest_node = RestMarks.new()
+	_rest_node.hud = self
+	add_child(_rest_node)
 
 
 func _ready() -> void:
@@ -145,6 +168,60 @@ func configure(layout: LevelLayout, label: String, show_timer: bool, line: Strin
 func set_layout(layout: LevelLayout) -> void:
 	_layout = layout
 	_rebuild()
+	_rest_node.queue_redraw()
+
+
+## The queue marks: the colors of the boxes after the previewed ones, in queue order (at most 8
+## are drawn), `slide_units` to the right of rest. Redraws only when either changes.
+func set_queue_rest(colors: PackedInt32Array, slide_units: float = 0.0) -> void:
+	if colors == _rest and is_equal_approx(slide_units, _rest_slide):
+		return
+	_rest = colors
+	_rest_slide = slide_units
+	_rest_node.queue_redraw()
+
+
+## Moves the marks (a slide step); 0 is at rest.
+func set_queue_slide(slide_units: float) -> void:
+	if is_equal_approx(slide_units, _rest_slide):
+		return
+	_rest_slide = slide_units
+	_rest_node.queue_redraw()
+
+
+func get_queue_rest() -> PackedInt32Array:
+	return _rest
+
+
+func get_queue_slide() -> float:
+	return _rest_slide
+
+
+## How many marks are drawn: the rest, at most 8.
+func queue_marks_drawn() -> int:
+	return mini(_rest.size(), LevelLayout.MARK_MAX)
+
+
+## Where mark k is drawn now (the layout's place, moved by the slide); empty past the last one.
+func queue_mark_rect(k: int) -> Rect2:
+	if _layout == null or k < 0 or k >= queue_marks_drawn():
+		return Rect2()
+	var r := _layout.mark_rect(k)
+	r.position.x += _rest_slide * _layout.box_scale
+	return r
+
+
+## The outline of a queue mark: the symbol ink (black or white) that contrasts more with the
+## wood behind the boxes row, the pegboard with its dark holes (UX 3.2.2, 7.4).
+static func rest_edge_color() -> Color:
+	var best := Palette.INK_DARK
+	var best_ratio := 0.0
+	for ink: Color in [Palette.INK_DARK, Palette.INK_LIGHT]:
+		var ratio := minf(Palette.contrast(ink, Tokens.PEGBOARD), Palette.contrast(ink, Tokens.PEGBOARD_HOLE))
+		if ratio > best_ratio:
+			best_ratio = ratio
+			best = ink
+	return best
 
 
 func set_timer_text(text: String) -> void:
@@ -385,6 +462,29 @@ func top_items() -> Dictionary:
 	}
 
 
+## The width the level label has inside its plaque (UX 3.2.2): the plaque less its padding.
+func label_room() -> float:
+	var items := top_items()
+	return (items["label"] as Rect2).size.x - 12.0 * _item_scale()
+
+
+## The font size the label is drawn at: 18 with the coffee cup and 20 without (times the bar
+## scale), and one smaller at a time while the whole text does not fit the plaque, down to a
+## floor of 13 (times the scale; UX 1.3 allows no smaller text), so "Level 100" or "Level 1000"
+## never loses a character.
+func label_font_size() -> int:
+	if _layout == null:
+		return 0
+	var f := _item_scale()
+	var size := int(round((18.0 if _cup else 20.0) * f))
+	var floor_size := int(round(13.0 * f))
+	var bold := RenderFonts.bold()
+	var room := label_room()
+	while size > floor_size and bold.get_string_size(_label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x > room:
+		size -= 1
+	return size
+
+
 func _rebuild() -> void:
 	_rects.clear()
 	_line_rect = Rect2()
@@ -508,6 +608,14 @@ func _rounded_loop(rect: Rect2, radius: float) -> PackedVector2Array:
 	return out
 
 
+func _paint_rest(ci: CanvasItem) -> void:
+	if _layout == null or _rest.is_empty():
+		return
+	for k: int in queue_marks_drawn():
+		_rest_style.bg_color = Palette.color(_rest[k])
+		ci.draw_style_box(_rest_style, queue_mark_rect(k))
+
+
 func _paint_top(ci: CanvasItem) -> void:
 	if _layout == null:
 		return
@@ -524,8 +632,8 @@ func _paint_top(ci: CanvasItem) -> void:
 		Icons.draw(ci, "cup", plaque.get_center(), 24.0 * f, TEXT_DIM)
 	var label_rect: Rect2 = items["label"]
 	_plaque(ci, label_rect.grow_individual(-2.0 * f, -4.0 * f, -2.0 * f, -4.0 * f))
-	var label_size := int(round((18.0 if _cup else 20.0) * f))
-	ci.draw_string(bold, Vector2(label_rect.position.x + 8.0 * f, mid_y + label_size * 0.35), _label, HORIZONTAL_ALIGNMENT_LEFT, label_rect.size.x - 12.0 * f, label_size, TEXT)
+	var label_size := label_font_size()
+	ci.draw_string(bold, Vector2(label_rect.position.x + 8.0 * f, mid_y + label_size * 0.35), _label, HORIZONTAL_ALIGNMENT_LEFT, label_room(), label_size, TEXT)
 	if _bank_shown:
 		var bank: Rect2 = items["bank"]
 		_plaque(ci, bank.grow_individual(-2.0 * f, -4.0 * f, -2.0 * f, -4.0 * f))

@@ -70,7 +70,10 @@ at 50, cherry at 100, ebony at 150, copper screws at a 3 day daily streak, black
 4. A helper the player has none of offers "Get and use" for stars, only when the player taps
    it (section 5).
 5. The queue beyond the two previewed boxes stays hidden, and tray par uses the full queue.
-   Revisit at Gate 1.
+   Revisit at Gate 1. **Changed by Bart on 5 December 2026:** the rest of the queue is shown as
+   small marks in their box colors (R4). Seeing it does not make a level easier for a test
+   player (fun-4 point 3: a digger that sees the whole queue won 0.62, 0.53 and 0.05 of its games
+   against the digger's 0.63, 0.47 and 0.08 on three rungs); it replaces memory by logic.
 6. Difficulty stops climbing at level 151. Tune at Gate 2.
 7. Every pair of screws is at least 48 units apart, center to center, in every state including
    rest poses (B5).
@@ -238,6 +241,11 @@ Each rule has an id so a unit test can name it.
 
 - **R4.** Box position 0 gets queue entry 0 and position 1 gets entry 1. If the queue has only
   one box, position 1 stays empty. The preview shows entries 2 and 3 (or fewer).
+  **The rest of the queue** (Bart, 5 December 2026): every box still in the queue after the two
+  previewed boxes is shown, in queue order, as a small mark in its box color. This is display
+  only. It shows in every mode and on every level (tutorial, numbered, Daily, Relaxed), follows
+  the play state at all times (a box closing, a cascade, Undo, Retry), and changes no rule, no
+  par and no generator number. An empty rest shows nothing. docs/UX.md gives the look.
 - **R5.** The tray is empty, the tray use count is 0, all planks are fixed or hanging at their
   authored pose. (Blueprints only put a one screw plank where it already hangs at rest, rule
   B9, so nothing moves at the start.)
@@ -407,7 +415,7 @@ These use the shipped blueprints in data/blueprints/.
 |-|-|-|
 | Open boxes | 2 | two live colors make every tap a small choice; three would make early levels trivial, and one would make the tray the whole story |
 | Slots per box | 3 | each color's count is a multiple of 3, and a box closes often (a small win every three right taps) |
-| Previewed boxes | 2 | enough to plan two closes ahead; UX's row fits exactly 2. Boxes after those stay hidden, and tray par is computed on the full queue; Retry gives the same level, so a second try is fully informed. Revisit at Gate 1. |
+| Previewed boxes | 2 | enough to plan two closes ahead; UX's row fits exactly 2. Until 5 December 2026 the boxes after those were hidden; since then (Bart) each is shown as a small mark in its color, in queue order (R4), because seeing the whole queue made no level easier for a test player (fun-4 point 3) and replaces remembering the queue from one try to the next with reading it. Tray par is computed on the full queue. |
 | Tray slots | 5 in the tutorial, levels 9 to 11 and Relaxed; 4 in levels 12 to 20; 3 from level 21 and in the Daily | Bart's wrong move schedule (Gate 2): with 5 slots everywhere a player could make 3 or more needless tray taps and still win at level 40. A smaller tray is the direct lever: the wrong moves a level forgives are its tray minus its least peak (section 6.8). |
 | Tutorial levels | 8 | one per idea in the brief's list; UX already wrote a line for each |
 | Tray par slack | +2 levels 9 to 30, +1 from level 31 on and the daily (until Phase 8, 0 from 101); tutorial levels set their own | new players learn the tray before we ask for neat solves; from Phase 8 the tray and the bands already squeeze, so the Clean star doesn't take a second cut |
@@ -1805,6 +1813,12 @@ Walk these on Windows (tests and bots) and on the phone. Each item names how to 
 13e. R36a: Pause, then Settings, other menus and Back to level: the board, tray, boxes, clock
     and helpers are exactly as they were, and the clock did not run in between. Quit to title
     or starting another level restarts the paused one from the beginning next time.
+13f. The rest of the queue (R4, from 5 December 2026): on a tutorial level, a numbered level, a
+    Daily and a Relaxed level, at every moment the marks shown equal `level.queue` from index
+    (next box + previewed boxes) to the end, in order and in their box colors: at the start,
+    after each box closes, after a cascade, after Undo (each kind of R26 to R29) and after
+    Retry. When that rest is empty no mark shows. Tray par, par time and the level itself are
+    the same as without the marks.
 
 **Data**
 
@@ -1953,4 +1967,5 @@ Walk these on Windows (tests and bots) and on the phone. Each item names how to 
   sawtooth and the hints table, generator version 8; the second look (G11b) and the peak ceiling
   (G10c) after fun-4 session 6; tight endings (G11c) later. ux-designer: one short line per new
   habit (6.9.8, ideas in
-  docs/reviews/fun-4.md point 7), and the queue dots if Bart approves them (fun-4 point 3).
+  docs/reviews/fun-4.md point 7), and the queue marks Bart approved on 5 December 2026 (R4,
+  12 item 13f).
