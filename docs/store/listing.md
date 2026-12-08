@@ -36,6 +36,12 @@ WoodLogic is free, and always will be. There are no ads, no purchases, no accoun
 WoodLogic is open source (GNU GPL v3) and made by Play, Inc. The code is at github.com/bartbasi/WoodLogic. If you would like to support more games like it, there is a quiet Buy me a coffee button, never expected and always appreciated.
 <!-- full description end -->
 
+**What's new in 1.1.0** (release notes, 500 characters at most): 288 characters
+
+<!-- release notes 1.1.0 start -->
+Levels now get harder step by step and ask for some thought from early on. After the opening levels, tapping at random usually loses. Small marks under the waiting boxes show the colors of the next boxes in the queue, in order. Level numbers of 100 and up now show in full in the top bar.
+<!-- release notes 1.1.0 end -->
+
 **Category**: Game > Puzzle.
 
 **Tags** (pick up to 5 from Play's list): Puzzle, Casual, Offline, Single player, Relaxing.

@@ -6,7 +6,7 @@ Everything needed to put WoodLogic on Google Play, or to hand the APK to friends
 |---|---|
 | App name | WoodLogic |
 | Package (app ID) | `io.github.bartbasi.woodlogic`. It can never change once the app is on Play. |
-| Version | `1.0.0`, `version/code` 1 for the first release |
+| Version | `1.1.0`, `version/code` 2 (1.0.0, code 1, was the first upload to Play, in November 2026) |
 | Android | 7.0 and newer (min SDK 24), target SDK 36 (Godot 4.7.2's defaults; section 3 shows how to check them) |
 | Phones | 64-bit ARM (arm64-v8a) and 32-bit ARM (armeabi-v7a) |
 | Permissions | none |
@@ -125,7 +125,7 @@ C:/Android/Sdk/build-tools/36.1.0/apksigner.bat verify --print-certs build/woodl
 jarsigner -verify build/woodlogic.aab
 ```
 
-Expected: package `io.github.bartbasi.woodlogic`, versionName `1.0.0`, `targetSdkVersion:'36'`, no
+Expected: package `io.github.bartbasi.woodlogic`, versionName `1.1.0`, `targetSdkVersion:'36'`, no
 `application-debuggable`, no permissions, and a verified signature.
 
 To try the release APK on the phone: a debug build installed with `adb` is signed with the debug
@@ -148,7 +148,8 @@ differently signed one. Uninstall the debug one first, which loses its progress,
 
 ## 5. Google Play
 
-Bart does all Play Console work himself. Nothing has been entered in Play Console yet.
+Bart does all Play Console work himself. Version 1.0.0 (code 1) was uploaded in November 2026, and
+updates go the same way as the steps below.
 
 ### One-time setup
 
@@ -163,7 +164,8 @@ Bart does all Play Console work himself. Nothing has been entered in Play Consol
 ### Upload
 
 Testing > Internal testing (a quick check first), or Production > Create release. Upload
-`build/woodlogic.aab`, add release notes ("First release."), Review, Start rollout.
+`build/woodlogic.aab`, add the release notes (the latest "What's new" text in
+[store/listing.md](store/listing.md)), Review, Start rollout.
 
 ### Checklist for Bart
 
@@ -215,8 +217,8 @@ game, with a scratch save and no links opened. The icon is `icons/icon-512.png`,
 
 Needs a release build (section 2) and a clean `main`. Bart or the lead does this, never an agent.
 
-1. Tag the commit: `git tag v1.0.0`, then push the tag.
-2. On GitHub: Releases, Draft a new release, choose the tag, title `WoodLogic 1.0.0`, write short
+1. Tag the commit: `git tag v1.1.0`, then push the tag.
+2. On GitHub: Releases, Draft a new release, choose the tag, title `WoodLogic 1.1.0`, write short
    notes, and attach `build/woodlogic.apk`.
 3. Say in the notes that it is the same game as on Play, free, with no ads and no tracking, that the
    source is in the repo, and give the SHA-256 of the APK (`sha256sum build/woodlogic.apk`).
