@@ -198,9 +198,9 @@ Everything to paste is in [store/listing.md](store/listing.md).
 
 `.github/workflows/pages.yml` publishes only `docs/store/` (the privacy policy and a short index) to
 https://bartbasi.github.io/WoodLogic/ on every push to main that changes it. Each job asks for the
-least permission it needs, and its actions are pinned to a commit. To turn it on (Bart): GitHub repo,
-Settings, Pages, Source: **GitHub Actions**. Then push, or run the workflow from the Actions tab.
-It is written but not enabled yet.
+least permission it needs, and its actions are pinned to a commit. Pages is switched on (GitHub repo,
+Settings, Pages, Source: **GitHub Actions**), and the workflow publishes on each push to main that
+changes `docs/store/`. You can also run it from the Actions tab.
 
 ## 7. Store graphics
 

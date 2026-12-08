@@ -9,8 +9,9 @@ solver first, so every level can be solved by thinking.
 WoodLogic is free, with no ads and no tracking. It never goes online and asks for no
 permissions. Every picture and sound in it is made by its own code.
 
-Built with Godot 4.7.2 (GDScript, Mobile renderer), Android first. It is in early
-development.
+Built with Godot 4.7.2 (GDScript, Mobile renderer), Android first. It is on
+[Google Play](https://play.google.com/store/apps/details?id=io.github.bartbasi.woodlogic).
+This source is version 1.1.0.
 
 ## Running and testing on a PC
 
@@ -85,8 +86,9 @@ C:/Android/Sdk/platform-tools/adb.exe shell run-as io.github.bartbasi.woodlogic.
 
 ## Releasing
 
-The first public release is version 1.0.0 (code 1). The full steps, the Play Console checklist and
-the privacy policy address are in [docs/release.md](docs/release.md). In short:
+This source is version 1.1.0 (code 2), the second upload to Play; 1.0.0 (code 1) was the first.
+The full steps, the Play Console checklist and the privacy policy address are in
+[docs/release.md](docs/release.md). In short:
 
 ```bash
 bash tools/build/android-release.sh      # build/woodlogic.aab (Google Play) and build/woodlogic.apk (GitHub)
